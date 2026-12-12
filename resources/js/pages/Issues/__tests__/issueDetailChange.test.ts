@@ -49,8 +49,12 @@ describe('issueDetailChangeKind', () => {
         expect(issueDetailChangeKind(snapshot(), snapshot())).toBe('unchanged');
     });
 
-    it('treats a pure added comment as a new comment', () => {
-        expect(issueDetailChangeKind(snapshot(), snapshot({ comments: [comment(1), comment(2)] }))).toBe('new-comment');
+    it('treats a pure added comment as a new comment even when the issue timestamp moved', () => {
+        const after = snapshot({
+            issue: { ...issue, updatedAt: '2026-01-02T00:00:00Z' },
+            comments: [comment(1), comment(2)],
+        });
+        expect(issueDetailChangeKind(snapshot(), after)).toBe('new-comment');
     });
 
     it('keeps an added comment mixed with an issue status change generic', () => {
