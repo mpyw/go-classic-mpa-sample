@@ -12,7 +12,7 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
-- [ ] **Inertia fixture cancel/failure overlap ordering evaluation**: cancel単体とnetwork/HTTP failure overlapは検証済みだが、cancelled visitと他のin-flight failureが同時進行するorderingは未検証である。programmatic fixtureに小さい複合scenarioを追加し、failure-kind queueがcancelled outcomeへ誤相関しないか、current-core event ordering依存の限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+- [x] **Inertia fixture cancel/failure overlap ordering evaluation**: cancel単体とnetwork/HTTP failure overlapは検証済みだが、cancelled visitと他のin-flight failureが同時進行するorderingは未検証である。programmatic fixtureに小さい複合scenarioを追加し、failure-kind queueがcancelled outcomeへ誤相関しないか、current-core event ordering依存の限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia fixture stage width evaluation**: fixture galleryはcomponent stateを1列の広いstageでしか確認できず、narrow/mobile幅でのwrapやoverflowを同じfixture stateのまま確認できない。fixture本体やapp共通CSSを変えないdev-onlyなwidth切替を小さく実装できるか評価し、shareable URLやvisual densityの限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
