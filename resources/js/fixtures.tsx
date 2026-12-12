@@ -1,6 +1,6 @@
 import { App as InertiaApp, Form, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 
 import '../static/app.css';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -780,6 +780,13 @@ type PendingFixtureSubmit = {
     variantTitle: string;
 };
 
+type PendingClickInitiator = {
+    fixtureTitle: string;
+    id: number;
+    label: string;
+    variantTitle: string;
+};
+
 // Keep this entry export-shaped so Vite can self-accept HMR updates in place.
 export function FixtureGallery() {
     const [location, setLocation] = useState(fixtureLocationFromHash);
@@ -792,6 +799,8 @@ export function FixtureGallery() {
     const [stageWidth, setStageWidth] = useState(() => stageWidthFromQuery(fixtureLocationFromHash().controlQuery));
     const nextActionID = useRef(1);
     const pendingSubmit = useRef<PendingFixtureSubmit | null>(null);
+    const pendingClickInitiator = useRef<PendingClickInitiator | null>(null);
+    const nextClickInitiatorID = useRef(1);
     const pendingFailureKinds = useRef<string[]>([]);
     const submitByVisitID = useRef(new Map<string, PendingFixtureSubmit>());
     useEffect(() => {
@@ -838,12 +847,16 @@ export function FixtureGallery() {
                 const id = nextActionID.current++;
                 const method = (visit.method ?? 'get').toUpperCase();
                 const url = visit.url ? `${visit.url.pathname}${visit.url.search}${visit.url.hash}` : '';
-                submit = { fixtureTitle: 'Programmatic visit', id, variantTitle: 'unattributed callback' };
+                const initiator = pendingClickInitiator.current;
+                const fixtureTitle = initiator?.fixtureTitle ?? 'Programmatic visit';
+                const variantTitle = initiator?.variantTitle ?? 'unattributed callback';
+                const attribution = initiator ? ` by ${initiator.label}` : '';
+                submit = { fixtureTitle, id, variantTitle };
                 setActions((current) =>
                     [
                         {
                             id,
-                            label: `programmatic ${method} ${url} in Programmatic visit / unattributed callback`,
+                            label: `programmatic ${method} ${url}${attribution} in ${fixtureTitle} / ${variantTitle}`,
                         },
                         ...current,
                     ].slice(0, 8),
@@ -947,6 +960,27 @@ export function FixtureGallery() {
         }
     };
 
+    const logClickInitiator = (event: MouseEvent<HTMLElement>) => {
+        if (!(event.target instanceof Element)) return;
+        const control = event.target.closest('button, a');
+        if (!control || !event.currentTarget.contains(control)) return;
+        const label = control.textContent?.trim().replace(/\s+/g, ' ');
+        if (!label) return;
+        const id = nextClickInitiatorID.current++;
+        pendingClickInitiator.current = {
+            fixtureTitle: fixture.title,
+            id,
+            label,
+            variantTitle: variant.title,
+        };
+        // Native click dispatch and synchronous router.post calls share one
+        // task. Keep the initiator for every visit started in that task, but
+        // do not let a non-Inertia click attribute later async callbacks.
+        window.setTimeout(() => {
+            if (pendingClickInitiator.current?.id === id) pendingClickInitiator.current = null;
+        }, 0);
+    };
+
     const logSubmit = (event: FormEvent<HTMLElement>) => {
         if (!(event.target instanceof HTMLFormElement)) return;
         const action = new URL(event.target.action, window.location.href);
@@ -1038,6 +1072,7 @@ export function FixtureGallery() {
                             data-width={stageWidth}
                             aria-label={`${fixture.title}: ${variant.title} fixture`}
                             key={variantKey}
+                            onClickCapture={logClickInitiator}
                             onSubmitCapture={logSubmit}
                         >
                             {variant.render(values)}
