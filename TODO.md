@@ -12,6 +12,8 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
+- [ ] **Inertia hidden resync change-kind specification**: detail pageのhidden foreground resyncはafterにだけ存在するcomment IDがあれば`New comment.`へ推定するが、comment edit/hide/remove、issue edit/status単体、複合変更との境界はinline logicのままである。pure helperへ抽出してcomponent testで仕様化し、pure added commentだけを`New comment.`、それ以外をgeneric `Issue updated.`へ揃えられるか評価する。結果を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+
 - [x] **Inertia ConfirmDialog fixture endpoint boundary evaluation**: processing harnessはPOST 303 redirect + one-time result tokenを持つが、ConfirmDialog fixtureはfragment保持のsynthetic direct responseを使う。両者の再現対象と protocol fidelity の違いを整理し、統一すべきか使い分けるべきかを [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia advanced fixture controls evaluation**: typed controlはtext/boolean/select/numberだけで、object/array/date/color controlとcontrol外state serializationはない。現在のfixture component propsと代表stateを見直し、意味のあるconsumerがないkindを実装しない判断か、小さいconsumerがあるkindだけ実装するかを決めて [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
