@@ -12,6 +12,8 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
+- [ ] **Inertia advanced fixture controls evaluation**: typed controlはtext/boolean/select/numberだけで、object/array/date/color controlとcontrol外state serializationはない。現在のfixture component propsと代表stateを見直し、意味のあるconsumerがないkindを実装しない判断か、小さいconsumerがあるkindだけ実装するかを決めて [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+
 - [x] **Inertia programmatic click attribution evaluation**: programmatic visitはbefore detailのmethod/urlからunattributed entryへ相関できるが、initiating click/component/callbackは分からない。dev-onlyなclick captureを同一task内のInertia beforeへだけ結び付ける小さいheuristicを評価し、direct/composite buttonのattributionとasync/non-Inertia clickの限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia fixture client-side validation boundary evaluation**: action logはnetworkへ進んだsubmit/visitを追えるが、native required validationでbrowserがsubmitをblockした場合の境界は未検証である。empty required bodyの小さいfixtureを追加し、submit event/Inertia event/network request/action log entryが発生しないことを実ブラウザで確認し、client-side validation failureを追えない限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
