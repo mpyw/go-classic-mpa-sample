@@ -49,7 +49,7 @@ export type InvalidationChange<T> = {
     messageForChange?: (before: T, after: T) => string | undefined;
 };
 
-function stableSnapshot(value: unknown): string {
+export function stableSnapshot(value: unknown): string {
     return JSON.stringify(value, (_key, nested) => {
         if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
             return Object.fromEntries(

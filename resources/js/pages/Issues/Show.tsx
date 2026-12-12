@@ -8,6 +8,7 @@ import { MarkdownEditor, markdownDraftKey } from '../../components/MarkdownEdito
 import { IssueMarkdown } from '../../components/Markdown';
 import { writeFetched, writeText } from '../../lib/clipboard';
 import { formatDateTime, mergedMessages, text, useEventSourceInvalidation, useSharedProps } from '../../lib/page';
+import { issueDetailChangeKind } from './issueDetailChange';
 import { AppLayout } from '../../layouts/AppLayout';
 import type { HideReason, IssueComment, IssueDetail, Messages, Workspace } from '../../types';
 
@@ -279,10 +280,9 @@ export default function Show({ workspace, issue, comments, hideReasons, nouns, u
             message: issueUpdatedMessage,
             snapshot: () => ({ issue, comments }),
             messageForChange: (before, after) => {
-                const beforeCommentIDs = new Set(before.comments.map((comment) => comment.id));
-                if (after.comments.some((comment) => !beforeCommentIDs.has(comment.id))) {
-                    return text(messages, 'JSNewComment');
-                }
+                const changeKind = issueDetailChangeKind(before, after);
+                if (changeKind === 'new-comment') return text(messages, 'JSNewComment');
+                if (changeKind === 'generic') return issueUpdatedMessage;
                 return undefined;
             },
         },
