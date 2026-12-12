@@ -124,11 +124,54 @@
     font-weight: 600;
 }
 
+.fixture-width-control {
+    min-inline-size: 0;
+    padding: 0;
+    margin: 0 0 12px;
+    border: 0;
+}
+
+.fixture-width-control legend {
+    padding: 0;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.fixture-width-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+}
+
+.fixture-width-option {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    gap: 6px;
+}
+
+.fixture-width-option input {
+    margin: 0;
+}
+
+.fixture-width-option label {
+    cursor: pointer;
+}
+
 .fixture-stage {
     padding: 20px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+}
+
+.fixture-stage[data-width='medium'] {
+    max-width: 32rem;
+}
+
+.fixture-stage[data-width='narrow'] {
+    max-width: 20rem;
 }
 
 .fixture-programmatic-actions {

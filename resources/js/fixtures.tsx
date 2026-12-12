@@ -550,6 +550,14 @@ const fixtures: Fixture[] = [
     },
 ];
 
+const fixtureStageWidths = [
+    { value: 'full', label: 'Full' },
+    { value: 'medium', label: 'Medium · 32rem' },
+    { value: 'narrow', label: 'Narrow · 20rem' },
+] as const;
+
+type FixtureStageWidth = (typeof fixtureStageWidths)[number]['value'];
+
 type FixtureLocation = {
     controlQuery: string;
     fixtureID: string;
@@ -560,6 +568,11 @@ function fixtureLocationFromHash(): FixtureLocation {
     const [path = '', controlQuery = ''] = window.location.hash.replace(/^#/, '').split('?');
     const [fixtureID, variantID] = path.split('/');
     return { controlQuery, fixtureID: fixtureID || 'index', variantID: variantID || '' };
+}
+
+function stageWidthFromQuery(query: string): FixtureStageWidth {
+    const raw = new URLSearchParams(query).get('width');
+    return fixtureStageWidths.some((width) => width.value === raw) ? (raw as FixtureStageWidth) : 'full';
 }
 
 function parseControlValues(query: string, controls: FixtureControl[] | undefined): FixtureControlValues {
@@ -622,6 +635,7 @@ function fixtureHash(
     variantID: string,
     controls: FixtureControl[] | undefined,
     values: FixtureControlValues,
+    stageWidth: FixtureStageWidth,
 ) {
     const params = new URLSearchParams();
     for (const control of controls ?? []) {
@@ -630,6 +644,7 @@ function fixtureHash(
         if (control.type === 'select' && !control.options.some((option) => option.value === value)) continue;
         params.set(control.id, String(value));
     }
+    if (stageWidth !== 'full') params.set('width', stageWidth);
     const query = params.toString();
     return `#${fixtureID}/${variantID}${query ? `?${query}` : ''}`;
 }
@@ -752,6 +767,7 @@ export function FixtureGallery() {
         const shared = controlValuesFromLocation(fixtureLocationFromHash());
         return shared ? { [shared.key]: shared.values } : {};
     });
+    const [stageWidth, setStageWidth] = useState(() => stageWidthFromQuery(fixtureLocationFromHash().controlQuery));
     const nextActionID = useRef(1);
     const pendingSubmit = useRef<PendingFixtureSubmit | null>(null);
     const pendingFailureKinds = useRef<string[]>([]);
@@ -761,6 +777,7 @@ export function FixtureGallery() {
             const nextLocation = fixtureLocationFromHash();
             setLocation(nextLocation);
             setIndexQuery(indexQueryFromLocation(nextLocation));
+            setStageWidth(stageWidthFromQuery(nextLocation.controlQuery));
             const shared = controlValuesFromLocation(nextLocation);
             if (shared) {
                 setControlValues((current) => ({ ...current, [shared.key]: shared.values }));
@@ -880,7 +897,7 @@ export function FixtureGallery() {
     const resetControls = () => {
         setControlValues((current) => ({ ...current, [variantKey]: {} }));
     };
-    const shareHash = fixtureHash(fixture.id, variant.id, variant.controls, values);
+    const shareHash = fixtureHash(fixture.id, variant.id, variant.controls, values, stageWidth);
     const fixtureHref = (fixtureID: string, variantID = '') => {
         const targetFixture = fixtures.find((item) => item.id === fixtureID);
         if (!targetFixture) return '#index';
@@ -891,6 +908,7 @@ export function FixtureGallery() {
             targetVariant.id,
             targetVariant.controls,
             controlValuesWithDefaults(targetVariant.controls, controlValues[targetKey]),
+            stageWidth,
         );
     };
     useEffect(() => {
@@ -972,8 +990,30 @@ export function FixtureGallery() {
                             ))}
                         </nav>
                         {variant.description && <p className="fixture-description">{variant.description}</p>}
+                        <fieldset className="fixture-width-control">
+                            <legend>Stage width</legend>
+                            <div className="fixture-width-options">
+                                {fixtureStageWidths.map((width) => {
+                                    const widthID = `fixture-stage-width-${width.value}`;
+                                    return (
+                                        <span className="fixture-width-option" key={width.value}>
+                                            <input
+                                                id={widthID}
+                                                name="fixture-stage-width"
+                                                type="radio"
+                                                value={width.value}
+                                                checked={stageWidth === width.value}
+                                                onChange={() => setStageWidth(width.value)}
+                                            />
+                                            <label htmlFor={widthID}>{width.label}</label>
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        </fieldset>
                         <section
                             className="fixture-stage"
+                            data-width={stageWidth}
                             aria-label={`${fixture.title}: ${variant.title} fixture`}
                             key={variantKey}
                             onSubmitCapture={logSubmit}
