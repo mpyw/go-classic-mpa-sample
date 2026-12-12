@@ -250,6 +250,12 @@ function InertiaProgrammaticVisitFixture() {
             },
         );
     };
+    const startCancelFailureOverlap = () => {
+        startCancellableVisit();
+        submit('http-exception', 180);
+        submit('network-error', 340);
+        window.setTimeout(() => cancelToken.current?.cancel(), 260);
+    };
     return (
         <>
             <p className="fixture-description">
@@ -274,6 +280,9 @@ function InertiaProgrammaticVisitFixture() {
                 </button>
                 <button type="button" className="btn" onClick={() => cancelToken.current?.cancel()}>
                     Cancel active visit
+                </button>
+                <button type="button" className="btn" onClick={startCancelFailureOverlap}>
+                    Cancel between failure visits
                 </button>
             </div>
         </>
@@ -484,7 +493,7 @@ const fixtures: Fixture[] = [
                 id: 'programmatic-overlap',
                 title: 'Programmatic overlapping visits',
                 description:
-                    'Call success, validation-error, network-failure, and HTTP-500 router.post visits directly: results correlate by visit id or current-core event ordering, but the initiating button remains unattributed.',
+                    'Call success, validation-error, network-failure, and HTTP-500 router.post visits directly, or run a composite scenario that cancels a slow visit between two failure outcomes: results correlate by visit id or current-core event ordering, but the initiating button remains unattributed.',
                 render: () => <InertiaProgrammaticVisitFixture />,
             },
         ],
