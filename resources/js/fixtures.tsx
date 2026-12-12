@@ -265,8 +265,9 @@ function InertiaProgrammaticVisitFixture() {
     return (
         <>
             <p className="fixture-description">
-                These buttons call <code>router.post</code> directly, so no DOM submit capture records the initiating
-                component. The action log can only reconstruct an unattributed visit from the Inertia before event.
+                These buttons call <code>router.post</code> directly, so no DOM submit capture records them. The action
+                log attributes synchronous click-initiated visits to the clicked button; later async callbacks remain
+                unattributed.
             </p>
             <div className="form-actions fixture-programmatic-actions">
                 <button type="button" className="btn btn-primary" onClick={() => submit('success', 1200)}>
@@ -506,7 +507,7 @@ const fixtures: Fixture[] = [
                 id: 'programmatic-overlap',
                 title: 'Programmatic overlapping visits',
                 description:
-                    'Call success, validation-error, network-failure, and HTTP-500 router.post visits directly, or run a composite scenario that cancels a slow visit between two failure outcomes: results correlate by visit id or current-core event ordering, but the initiating button remains unattributed.',
+                    'Call success, validation-error, network-failure, and HTTP-500 router.post visits directly, or run a composite scenario that cancels a slow visit between two failure outcomes: results correlate by visit id or current-core event ordering, while only visits started outside the initiating click task remain unattributed.',
                 render: () => <InertiaProgrammaticVisitFixture />,
             },
         ],
