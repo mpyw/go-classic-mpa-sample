@@ -12,7 +12,7 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
-- [ ] **Inertia fixture client-side validation boundary evaluation**: action logはnetworkへ進んだsubmit/visitを追えるが、native required validationでbrowserがsubmitをblockした場合の境界は未検証である。empty required bodyの小さいfixtureを追加し、submit event/Inertia event/network request/action log entryが発生しないことを実ブラウザで確認し、client-side validation failureを追えない限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+- [x] **Inertia fixture client-side validation boundary evaluation**: action logはnetworkへ進んだsubmit/visitを追えるが、native required validationでbrowserがsubmitをblockした場合の境界は未検証である。empty required bodyの小さいfixtureを追加し、submit event/Inertia event/network request/action log entryが発生しないことを実ブラウザで確認し、client-side validation failureを追えない限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia app page fixture index evaluation**: fixture galleryにはcomponent variant indexとstage width切替があるが、app page fixture indexはない。page fixtureを足すとserver route/shared props/navigation stateをcomponent fixtureより多く模倣する必要があるため、要否と代替境界を評価し、実装しない場合はその根拠を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
