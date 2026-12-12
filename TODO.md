@@ -12,7 +12,7 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
-- [ ] **Inertia fixture stage width evaluation**: fixture galleryはcomponent stateを1列の広いstageでしか確認できず、narrow/mobile幅でのwrapやoverflowを同じfixture stateのまま確認できない。fixture本体やapp共通CSSを変えないdev-onlyなwidth切替を小さく実装できるか評価し、shareable URLやvisual densityの限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+- [x] **Inertia fixture stage width evaluation**: fixture galleryはcomponent stateを1列の広いstageでしか確認できず、narrow/mobile幅でのwrapやoverflowを同じfixture stateのまま確認できない。fixture本体やapp共通CSSを変えないdev-onlyなwidth切替を小さく実装できるか評価し、shareable URLやvisual densityの限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia fixture form-initiated cancel evaluation**: explicit cancelはprogrammatic `router.post`で検証したが、form起因のnatural cancel fixtureはまだない。`<Form>`の`onCancelToken`を使い、DOM submit captureを通るslow success formとtype=buttonのcancel controlを追加して、cancelled outcomeが実fixture/variant attribution付きで記録され、success/networkError duplicateがないことを実ブラウザで確認する。`<Form>`側にcancel APIがあるか、ref imperative handleが必要かも併せて記録する。
 
