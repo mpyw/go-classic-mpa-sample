@@ -135,10 +135,14 @@ function InertiaProcessingFixture({
     outcome,
     asyncVisits = false,
     delay,
+    defaultValue = 'Live processing body\n\nSubmit this and watch the button state.',
+    draftKey,
 }: {
     outcome: 'success' | 'error';
     asyncVisits?: boolean;
     delay?: number;
+    defaultValue?: string;
+    draftKey?: string | null;
 }) {
     const errorID = `fixture-processing-${outcome}-error`;
     const hintID = `fixture-processing-${outcome}-hint`;
@@ -158,8 +162,10 @@ function InertiaProcessingFixture({
                             id={`fixture-processing-${outcome}-body`}
                             rows={6}
                             required
-                            defaultValue={'Live processing body\n\nSubmit this and watch the button state.'}
-                            draftKey={`draft:fixture:processing:${outcome}`}
+                            defaultValue={defaultValue}
+                            draftKey={
+                                draftKey === null ? undefined : (draftKey ?? `draft:fixture:processing:${outcome}`)
+                            }
                             issueURLTemplate={issueURLTemplate}
                             targetLabel="Body"
                             ariaInvalid={Boolean(errors.body)}
@@ -457,6 +463,13 @@ const fixtures: Fixture[] = [
                 description:
                     'Submit once: processing is visible, then the response preserves input and shows a field error.',
                 render: () => <InertiaProcessingFixture outcome="error" />,
+            },
+            {
+                id: 'client-validation',
+                title: 'Blocked client validation',
+                description:
+                    'Submit the empty required body: browser validation blocks the submit before Inertia networking, so the action log should stay empty.',
+                render: () => <InertiaProcessingFixture outcome="success" defaultValue="" draftKey={null} />,
             },
             {
                 id: 'overlapping-async',
