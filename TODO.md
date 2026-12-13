@@ -12,6 +12,8 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
+- [ ] **Inertia list resync announcement specificity evaluation**: issue detailのhidden foreground resyncはpure helperでnew commentだけ特別扱いへ仕様化した。issue list/workspace indexでもnew issue/workspaceなどをinferすべきか、filter/pagination/visible snapshotの曖昧さによりgeneric `Updated.`へ留めるべきかを評価し、判断を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+
 - [x] **Inertia markdown upstream boundary residual evaluation**: 残差分のunderscore emphasis parser-order、attribute entity decoding、indent/unterminated HTML blockについて、repo-local extensionで安全に埋められる部分が本当にないかをparser probeで再評価する。upstream境界が必要ならその最小APIを具体的に [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia processing harness server-state boundary evaluation**: Vite fixtureの303 harnessはone-time result tokenを持つが、real session/cookie validation、server flash old input、実data mutationを持たない。これらをfixtureへ寄せるとprotocol/Form状態の有益な検証になるか、実サーバ検証との重複または人工的な二重実装になるかを評価し、実装判断を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
