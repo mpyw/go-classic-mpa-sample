@@ -12,6 +12,8 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
+- [ ] **Inertia message catalog ownership boundary evaluation**: coverage testはshared/page unionへのkey存在だけを見てownership（sharedへ置くべきかpage catalogへ置くべきか）を検査しない。shared component keyがpage catalogへ迷子になるbroken caseと、page専用keyがsharedへ置かれるbytes増だけのcaseを分け、ownership enforcementを実装するか評価して [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) へ記録する。
+
 - [x] **Inertia comment create explicit causation**: comment投稿のown echoは今はredirect応答がSSE eventより先に届くtiming依存の暗黙dedupなので、status/hide/unhideと同じopaque `cause` tokenでexplicit suppressionへ置き換える。actor側は `Comment posted.` toastのみ、他viewerでは `New comment.` が残ることをproduction build実ブラウザで確認する。
 
 - [x] **Inertia causation echo suppression applicability boundary**: `cause` tokenによるecho suppressionは、comment edit/deleteやissue editなど全mutationへ一律に広げるべきかを評価する。suppressionが適切なのはmutation自身がflash notice toastなどdirect feedbackを返す場合だけかをhandler実装から確認し、判断を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
