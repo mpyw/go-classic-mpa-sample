@@ -12,6 +12,8 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
+- [ ] **Inertia explicit programmatic visit attribution evaluation**: programmatic visit action logは同期click起因ならbutton/fixture/variantを推定できるが、click task外のasync callbackやcomponent/callback identityは自動推定できない。`PendingVisit.headers`/`data`にcaller-supplied attribution metadataを乗せられるか小さいfixtureで評価し、public contract上の限界と実装可能範囲を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+
 - [x] **Inertia hidden resync change-kind specification**: detail pageのhidden foreground resyncはafterにだけ存在するcomment IDがあれば`New comment.`へ推定するが、comment edit/hide/remove、issue edit/status単体、複合変更との境界はinline logicのままである。pure helperへ抽出してcomponent testで仕様化し、pure added commentだけを`New comment.`、それ以外をgeneric `Issue updated.`へ揃えられるか評価する。結果を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia ConfirmDialog fixture endpoint boundary evaluation**: processing harnessはPOST 303 redirect + one-time result tokenを持つが、ConfirmDialog fixtureはfragment保持のsynthetic direct responseを使う。両者の再現対象と protocol fidelity の違いを整理し、統一すべきか使い分けるべきかを [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
