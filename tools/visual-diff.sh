@@ -91,15 +91,33 @@ async page => {
 
   async function settle(target = page) {
     await target.evaluate(() => document.fonts && document.fonts.ready);
+    await target.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   }
   async function prepare(story, target = page) {
     await target.goto(base + '/story/' + story, {waitUntil: 'load'});
     await settle(target);
     await target.evaluate(() => scrollTo(0, 0));
   }
+  async function revealAutoContentVisibility(target) {
+    // captureBeyondViewport races with content-visibility:auto: whether an
+    // off-screen comment body has been revealed can change while Chromium
+    // assembles a full-page shot. Full-page visual regression wants the
+    // final appearance of every element, so make only the opt-in `auto`
+    // skipping visible for the capture. `hidden` stays untouched: it is a
+    // rendering state, not a performance hint.
+    await target.evaluate(() => {
+      for (const el of document.querySelectorAll('*')) {
+        if (getComputedStyle(el).contentVisibility === 'auto') {
+          el.style.setProperty('content-visibility', 'visible', 'important');
+        }
+      }
+    });
+    await settle(target);
+  }
   async function snap(name, fullPage, target = page) {
     // animations:'disabled' — otherwise live fades (e.g. the
     // .back-to-top scroll-state button) can land mid-flight and flake.
+    if (fullPage) await revealAutoContentVisibility(target);
     await target.screenshot({path: outDir + '/' + name + '.png', fullPage, animations: 'disabled'});
   }
 

@@ -997,3 +997,9 @@ go-spa-sample#23 で修正された SPA 側の comment mutation regression を M
 - **dynamic class family は dead code 判定に使わない**: safelist は `badge-open/closed/merged`、`badge-file-M/A/D/R`、`diff-meta/hunk/ctx/add/del` の既知 family だけを明示する。template の class attribute に新しい動的 family が増えたら test を更新する。視覚ルールを持つ expansion だけ selector 存在を確認し、semantic marker の `diff-ctx` は CSS がなくてもよい。
 - **抽出前に CSS comment を取り除く**: custom property や selector を調べる対象は静的な CSS text だけに限定し、comment 内の例示を実装と誤認しない。従来の `@view-transition` invariant は comment 内文字列で pass していたため、実際の inline opt-in がある `layout.html` を検査する形へ修正した。
 - **却下した候補**: rendered HTML と CSS selector を突き合わせる網羅的 dead class 検出、未参照 custom property 定義の CI 化、stylelint 相当の specificity/property 監査、`transition` と `prefers-reduced-motion` の blanket 対応付けは採用しない。fixture gap・semantic class・intentional fallback・opacity のみの transition があり、静的テキストだけでは誤検知が多いか CSS parser なしでは脆いため。
+
+## visual-diff の fullPage capture では `content-visibility: auto` を描画する（2026-12-14、CSS 構造改善ロードマップ対応）
+
+- **fullPage static shot では `content-visibility: auto` だけを `visible` にする**: Playwright の captureBeyondViewport に任せると、長文 story で撮影中に skip/render 状態が動き、同一 CSS self-check でも偽差分になりうる。visual-diff はブラウザの省レンダリング状態ではなく最終的な見た目を比較したいので、撮影直前に computed style が `auto` の要素へ inline style で `content-visibility: visible !important` を付ける。`hidden` は性能ヒントではなく描画状態なので触らない。
+- **viewport は広げない**: document 高さの 1 viewport へ広げて viewport shot を撮る方法でも本文は安定して描画できるが、document box の外への overflow を別途撮影範囲へ含める必要があり、fixed element の位置や viewport 依存の見た目も変わる。fullPage capture の撮影範囲と viewport 条件を保つため、lazy rendering だけを無効化する方式を採る。
+- **viewport 撮影と役割を分ける**: dialog/toast/copy feedback/narrow nav の State shot は実利用時の viewport 依存 UI なので従来どおり固定 viewport で撮り、`content-visibility` の強制描画もしない。対象は fullPage static story と narrow static storyだけに限定する。
