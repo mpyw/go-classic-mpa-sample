@@ -12,7 +12,7 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
-- [ ] **Inertia comment moderation causation echo suppression**: issue statusだけにあるopaque mutation causeをcomment hide/unhideにも広げ、自分のInertia mutationではvisual toastだけへ揃えてpolite SSE announcementを抑制する。他viewerでは従来どおりreload/announceされること、actor/session attributionではない限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) へ記録する。
+- [x] **Inertia comment moderation causation echo suppression**: issue statusだけにあるopaque mutation causeをcomment hide/unhideにも広げ、自分のInertia mutationではvisual toastだけへ揃えてpolite SSE announcementを抑制する。他viewerでは従来どおりreload/announceされること、actor/session attributionではない限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) へ記録する。
 
 - [x] **Inertia multi-tab draft loss boundary evaluation**: issue詳細ではpartial reloadをまたぐin-memory state保持は確認済みだが、同じdraft keyを持つ別tabの投稿成功がlocalStorage draftを消す。classic markdown editor側のdraft key/posted marker semanticsと比較し、これがInertia regressionか共通product設計かを評価して [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
