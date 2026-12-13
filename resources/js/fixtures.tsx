@@ -603,6 +603,13 @@ const fixtureStageWidths = [
 
 type FixtureStageWidth = (typeof fixtureStageWidths)[number]['value'];
 
+const fixtureIndexDensities = [
+    { value: 'comfortable', label: 'Comfortable' },
+    { value: 'compact', label: 'Compact' },
+] as const;
+
+type FixtureIndexDensity = (typeof fixtureIndexDensities)[number]['value'];
+
 type FixtureLocation = {
     controlQuery: string;
     fixtureID: string;
@@ -618,6 +625,13 @@ function fixtureLocationFromHash(): FixtureLocation {
 function stageWidthFromQuery(query: string): FixtureStageWidth {
     const raw = new URLSearchParams(query).get('width');
     return fixtureStageWidths.some((width) => width.value === raw) ? (raw as FixtureStageWidth) : 'full';
+}
+
+function indexDensityFromQuery(query: string): FixtureIndexDensity {
+    const raw = new URLSearchParams(query).get('density');
+    return fixtureIndexDensities.some((density) => density.value === raw)
+        ? (raw as FixtureIndexDensity)
+        : 'comfortable';
 }
 
 function parseControlValues(query: string, controls: FixtureControl[] | undefined): FixtureControlValues {
@@ -699,9 +713,10 @@ function indexQueryFromLocation(location: FixtureLocation) {
     return new URLSearchParams(location.controlQuery).get('q') ?? '';
 }
 
-function indexHash(query: string) {
+function indexHash(query: string, density: FixtureIndexDensity) {
     const params = new URLSearchParams();
     if (query) params.set('q', query);
+    if (density !== 'comfortable') params.set('density', density);
     const queryString = params.toString();
     return `#index${queryString ? `?${queryString}` : ''}`;
 }
@@ -711,12 +726,16 @@ function indexFilterText(...parts: (string | undefined)[]) {
 }
 
 function FixtureIndex({
+    density,
     hrefFor,
     query,
+    onDensityChange,
     onQueryChange,
 }: {
+    density: FixtureIndexDensity;
     hrefFor: (fixtureID: string, variantID?: string) => string;
     query: string;
+    onDensityChange: (density: FixtureIndexDensity) => void;
     onQueryChange: (query: string) => void;
 }) {
     const normalizedQuery = query.trim().toLowerCase();
@@ -760,8 +779,27 @@ function FixtureIndex({
                         : 'Showing all variants'}
                 </p>
             </search>
+            <fieldset className="fixture-width-control">
+                <legend>Index density</legend>
+                <div className="fixture-width-options">
+                    {fixtureIndexDensities.map((item) => {
+                        return (
+                            <label className="fixture-width-option" key={item.value}>
+                                <input
+                                    name="fixture-index-density"
+                                    type="radio"
+                                    value={item.value}
+                                    checked={density === item.value}
+                                    onChange={() => onDensityChange(item.value)}
+                                />
+                                <span>{item.label}</span>
+                            </label>
+                        );
+                    })}
+                </div>
+            </fieldset>
             {filteredFixtures.length ? (
-                <div className="fixture-index">
+                <div className="fixture-index" data-density={density}>
                     {filteredFixtures.map(({ fixture, variants }) => (
                         <section className="fixture-index-group" key={fixture.id}>
                             <h2>
@@ -815,6 +853,9 @@ export function FixtureGallery() {
     const [location, setLocation] = useState(fixtureLocationFromHash);
     const [actions, setActions] = useState<FixtureAction[]>([]);
     const [indexQuery, setIndexQuery] = useState(() => indexQueryFromLocation(fixtureLocationFromHash()));
+    const [indexDensity, setIndexDensity] = useState(() =>
+        indexDensityFromQuery(fixtureLocationFromHash().controlQuery),
+    );
     const [controlValues, setControlValues] = useState<Record<string, FixtureControlValues>>(() => {
         const shared = controlValuesFromLocation(fixtureLocationFromHash());
         return shared ? { [shared.key]: shared.values } : {};
@@ -831,6 +872,7 @@ export function FixtureGallery() {
             const nextLocation = fixtureLocationFromHash();
             setLocation(nextLocation);
             setIndexQuery(indexQueryFromLocation(nextLocation));
+            setIndexDensity(indexDensityFromQuery(nextLocation.controlQuery));
             setStageWidth(stageWidthFromQuery(nextLocation.controlQuery));
             const shared = controlValuesFromLocation(nextLocation);
             if (shared) {
@@ -985,7 +1027,16 @@ export function FixtureGallery() {
 
     const updateIndexQuery = (query: string) => {
         setIndexQuery(query);
-        const hash = indexHash(query);
+        const hash = indexHash(query, indexDensity);
+        if (window.location.hash !== hash) {
+            window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+            setLocation(fixtureLocationFromHash());
+        }
+    };
+
+    const updateIndexDensity = (density: FixtureIndexDensity) => {
+        setIndexDensity(density);
+        const hash = indexHash(indexQuery, density);
         if (window.location.hash !== hash) {
             window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
             setLocation(fixtureLocationFromHash());
@@ -1061,7 +1112,13 @@ export function FixtureGallery() {
             </nav>
             <main className="fixture-main">
                 {showingIndex ? (
-                    <FixtureIndex hrefFor={fixtureHref} query={indexQuery} onQueryChange={updateIndexQuery} />
+                    <FixtureIndex
+                        density={indexDensity}
+                        hrefFor={fixtureHref}
+                        query={indexQuery}
+                        onDensityChange={updateIndexDensity}
+                        onQueryChange={updateIndexQuery}
+                    />
                 ) : (
                     <>
                         <h1>{fixture.title}</h1>
@@ -1082,19 +1139,17 @@ export function FixtureGallery() {
                             <legend>Stage width</legend>
                             <div className="fixture-width-options">
                                 {fixtureStageWidths.map((width) => {
-                                    const widthID = `fixture-stage-width-${width.value}`;
                                     return (
-                                        <span className="fixture-width-option" key={width.value}>
+                                        <label className="fixture-width-option" key={width.value}>
                                             <input
-                                                id={widthID}
                                                 name="fixture-stage-width"
                                                 type="radio"
                                                 value={width.value}
                                                 checked={stageWidth === width.value}
                                                 onChange={() => setStageWidth(width.value)}
                                             />
-                                            <label htmlFor={widthID}>{width.label}</label>
-                                        </span>
+                                            <span>{width.label}</span>
+                                        </label>
                                     );
                                 })}
                             </div>

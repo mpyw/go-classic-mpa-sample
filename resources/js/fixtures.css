@@ -73,6 +73,24 @@
     gap: 12px;
 }
 
+.fixture-index[data-density='compact'] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 8px;
+}
+
+.fixture-index[data-density='compact'] .fixture-index-group {
+    padding: 8px 10px;
+}
+
+.fixture-index[data-density='compact'] .fixture-index-group h2,
+.fixture-index[data-density='compact'] .fixture-index-group p {
+    margin-bottom: 2px;
+}
+
+.fixture-index[data-density='compact'] .fixture-index-group ul {
+    gap: 2px;
+}
+
 .fixture-index-group {
     padding: 14px 16px;
     background: var(--surface);
@@ -149,14 +167,11 @@
     align-items: center;
     min-block-size: 2.5rem;
     gap: 6px;
+    cursor: pointer;
 }
 
 .fixture-width-option input {
     margin: 0;
-}
-
-.fixture-width-option label {
-    cursor: pointer;
 }
 
 .fixture-stage {
