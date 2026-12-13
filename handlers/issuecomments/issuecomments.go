@@ -70,7 +70,7 @@ func Store(r *lweb.Request) *lweb.Response {
 	if page.User != nil {
 		authorID = page.User.ID
 	}
-	comment, err := actions.CreateComment(r, page.Issue.ID, form.Body, authorID)
+	comment, err := actions.CreateCommentWithCause(r, page.Issue.ID, form.Body, authorID, form.Cause)
 	if err != nil {
 		return workspace.Error(err)
 	}

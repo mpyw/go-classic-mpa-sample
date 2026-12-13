@@ -16,6 +16,7 @@ import (
 type Input struct {
 	Body     string `json:"body"`
 	DraftKey string `json:"draft_key"`
+	Cause    string `json:"cause"`
 
 	lang string
 }
@@ -30,6 +31,7 @@ func (f *Input) Rules() validation.Rules {
 			rule.Required.Message(uimessages.MessageText(f.lang, "BodyRequired")),
 			rule.Max(inputlimits.MaxBodyRunes).Message(fmt.Sprintf(uimessages.MessageText(f.lang, "ErrTooLong"), uimessages.FieldLabel(f.lang, "body"), inputlimits.MaxBodyRunes)),
 		),
+		rule.Field(&f.Cause, rule.Max(128)),
 	)
 }
 

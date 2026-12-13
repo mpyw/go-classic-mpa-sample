@@ -720,7 +720,8 @@ func TestIssueCommentCreateUsesLaravelRouteAndAuthenticatedAuthor(t *testing.T) 
 		t.Fatal(err)
 	}
 	res := client.WithoutRedirects().Post(detailURL+"/comments", url.Values{
-		"body": {"  first **comment**  "},
+		"body":  {"  first **comment**  "},
+		"cause": {"create-mutation-1"},
 	})
 	res.AssertStatus(http.StatusSeeOther)
 	location := res.Header.Get("Location")
@@ -749,6 +750,9 @@ func TestIssueCommentCreateUsesLaravelRouteAndAuthenticatedAuthor(t *testing.T) 
 	}
 	if len(changes) != 1 || changes[0].Topic != liveupdates.IssueTopic(issue.ID) || changes[0].Kind != liveupdates.KindComment || changes[0].Target != comment.ID {
 		t.Errorf("changes = %+v, want one issue comment hint", changes)
+	}
+	if changes[0].Cause != "create-mutation-1" {
+		t.Errorf("create change cause = %q, want create-mutation-1", changes[0].Cause)
 	}
 
 	client.WithHeader("Sec-Fetch-Site", "cross-site").Post(detailURL+"/comments", url.Values{"body": {"csrfless"}}).

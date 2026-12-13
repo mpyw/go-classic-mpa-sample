@@ -20,6 +20,13 @@ func issueCommentQuery(issueID int64) *model.Builder[models.Comment] {
 // CreateComment appends a comment, bumps the issue's activity timestamp, and
 // records the detail invalidation hint atomically.
 func CreateComment(ctx context.Context, issueID int64, body string, authorID int64) (*models.Comment, error) {
+	return CreateCommentWithCause(ctx, issueID, body, authorID, "")
+}
+
+// CreateCommentWithCause is CreateComment with an opaque client mutation token
+// copied into the resulting change hint. The token is correlation metadata,
+// not authentication.
+func CreateCommentWithCause(ctx context.Context, issueID int64, body string, authorID int64, cause string) (*models.Comment, error) {
 	return db.TransactionValueWithAttempts(ctx, 3, func(ctx context.Context) (*models.Comment, error) {
 		issue, err := model.Find[models.Issue](ctx, issueID)
 		if db.IsNotFound(err) {
@@ -36,7 +43,7 @@ func CreateComment(ctx context.Context, issueID int64, body string, authorID int
 		if err := model.Update(ctx, &issue, db.Values{"updated_at": comment.CreatedAt}); err != nil {
 			return nil, err
 		}
-		if err := RecordChange(ctx, liveupdates.Change{Topic: liveupdates.IssueTopic(issueID), Kind: liveupdates.KindComment, Target: comment.ID}); err != nil {
+		if err := RecordChange(ctx, liveupdates.Change{Topic: liveupdates.IssueTopic(issueID), Kind: liveupdates.KindComment, Target: comment.ID, Cause: cause}); err != nil {
 			return nil, err
 		}
 		return comment, nil
