@@ -9,6 +9,7 @@ import { MarkdownEditor } from './components/MarkdownEditor';
 import './fixtures.css';
 
 const issueURLTemplate = '/w/default/issues/__ID__';
+const fixtureAttributionHeader = 'x-fixture-action-attribution';
 
 function ConfirmDialogFixture({ warning = true }: { warning?: boolean }) {
     const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -240,8 +241,20 @@ function InertiaCancellableFormFixture() {
 
 function InertiaProgrammaticVisitFixture() {
     const cancelToken = useRef<{ cancel: () => void } | null>(null);
-    const submit = (outcome: 'success' | 'error' | 'network-error' | 'http-exception', delay: number) => {
-        router.post(`/fixtures-inertia?outcome=${outcome}&delay=${delay}`, {}, { async: true, preserveUrl: true });
+    const submit = (
+        outcome: 'success' | 'error' | 'network-error' | 'http-exception',
+        delay: number,
+        attribution?: string,
+    ) => {
+        router.post(
+            `/fixtures-inertia?outcome=${outcome}&delay=${delay}`,
+            {},
+            {
+                async: true,
+                preserveUrl: true,
+                ...(attribution ? { headers: { [fixtureAttributionHeader]: attribution } } : {}),
+            },
+        );
     };
     const startCancellableVisit = () => {
         router.post(
@@ -262,12 +275,15 @@ function InertiaProgrammaticVisitFixture() {
         submit('network-error', 340);
         window.setTimeout(() => cancelToken.current?.cancel(), 260);
     };
+    const startTimeoutVisit = (attribution?: string) => {
+        window.setTimeout(() => submit('success', 300, attribution), 150);
+    };
     return (
         <>
             <p className="fixture-description">
                 These buttons call <code>router.post</code> directly, so no DOM submit capture records them. The action
-                log attributes synchronous click-initiated visits to the clicked button; later async callbacks remain
-                unattributed.
+                log attributes synchronous click-initiated visits to the clicked button. Async callbacks stay
+                unattributed unless the caller sends explicit attribution metadata.
             </p>
             <div className="form-actions fixture-programmatic-actions">
                 <button type="button" className="btn btn-primary" onClick={() => submit('success', 1200)}>
@@ -290,6 +306,12 @@ function InertiaProgrammaticVisitFixture() {
                 </button>
                 <button type="button" className="btn" onClick={startCancelFailureOverlap}>
                     Cancel between failure visits
+                </button>
+                <button type="button" className="btn" onClick={() => startTimeoutVisit()}>
+                    Unattributed timeout visit
+                </button>
+                <button type="button" className="btn" onClick={() => startTimeoutVisit('timeout callback')}>
+                    Attributed timeout visit
                 </button>
             </div>
         </>
@@ -507,7 +529,7 @@ const fixtures: Fixture[] = [
                 id: 'programmatic-overlap',
                 title: 'Programmatic overlapping visits',
                 description:
-                    'Call success, validation-error, network-failure, and HTTP-500 router.post visits directly, or run a composite scenario that cancels a slow visit between two failure outcomes: results correlate by visit id or current-core event ordering, while only visits started outside the initiating click task remain unattributed.',
+                    'Call success, validation-error, network-failure, and HTTP-500 router.post visits directly, or run composite and timeout scenarios: results correlate by visit id or current-core event ordering, click-task visits are heuristically attributed, and timeout visits need caller-supplied metadata for callback attribution.',
                 render: () => <InertiaProgrammaticVisitFixture />,
             },
         ],
@@ -824,7 +846,14 @@ export function FixtureGallery() {
             (
                 event as CustomEvent<{
                     errors?: Record<string, string>;
-                    visit?: { cancelled?: boolean; id?: string; interrupted?: boolean; method?: string; url?: URL };
+                    visit?: {
+                        cancelled?: boolean;
+                        headers?: Record<string, string>;
+                        id?: string;
+                        interrupted?: boolean;
+                        method?: string;
+                        url?: URL;
+                    };
                     visitId?: string;
                 }>
             ).detail;
@@ -848,10 +877,12 @@ export function FixtureGallery() {
                 const id = nextActionID.current++;
                 const method = (visit.method ?? 'get').toUpperCase();
                 const url = visit.url ? `${visit.url.pathname}${visit.url.search}${visit.url.hash}` : '';
-                const initiator = pendingClickInitiator.current;
+                const explicitAttribution = visit.headers?.[fixtureAttributionHeader];
+                const initiator = explicitAttribution ? null : pendingClickInitiator.current;
                 const fixtureTitle = initiator?.fixtureTitle ?? 'Programmatic visit';
-                const variantTitle = initiator?.variantTitle ?? 'unattributed callback';
-                const attribution = initiator ? ` by ${initiator.label}` : '';
+                const variantTitle = explicitAttribution ?? initiator?.variantTitle ?? 'unattributed callback';
+                const attributionLabel = explicitAttribution ?? initiator?.label;
+                const attribution = attributionLabel ? ` by ${attributionLabel}` : '';
                 submit = { fixtureTitle, id, variantTitle };
                 setActions((current) =>
                     [
