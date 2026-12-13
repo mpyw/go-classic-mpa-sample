@@ -12,6 +12,8 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
+- [ ] **Inertia multi-tab draft loss boundary evaluation**: issue詳細ではpartial reloadをまたぐin-memory state保持は確認済みだが、同じdraft keyを持つ別tabの投稿成功がlocalStorage draftを消す。classic markdown editor側のdraft key/posted marker semanticsと比較し、これがInertia regressionか共通product設計かを評価して [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+
 - [x] **Inertia fixture index density switching**: fixture gallery残件のvisual densityを小さく実装する。component variant indexへcomfortable/compact切替をhash persistence付きで追加し、compact時はindex cardのpadding/gapとgrid layoutを詰める。keyboard/accessibilityとproduction bundle非含有を確認し、検証結果を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) へ記録する。
 
 - [x] **Inertia single-binary Vite asset embedding evaluation**: CSR-onlyでもsingle binaryへ戻せるかを、upstream `ViewFuncs` override / `inertia.Middleware.Version` override / repo-local `/build` handlerの実装形状から評価する。artifactをGo compile時にembedへ載せるpipelineが必要か、hot/dev fallbackとmanifest/version解決をどこへ置くべきかを [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
