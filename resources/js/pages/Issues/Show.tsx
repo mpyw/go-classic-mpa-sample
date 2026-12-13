@@ -266,6 +266,7 @@ export default function Show({ workspace, issue, comments, hideReasons, nouns, u
     const messages = mergedMessages(shared.messages, pageMessages);
     const [issueDeleted, setIssueDeleted] = useState(false);
     const commentDraftKey = markdownDraftKey(urls.comments, shared.auth.user?.id ?? null, 'comment-body');
+    const createMutationCause = useMemo(newMutationCause, [comments.length]);
     const issueEntity = text(messages, 'JSNounIssue');
     const issueUpdatedMessage = text(
         messages,
@@ -456,11 +457,13 @@ export default function Show({ workspace, issue, comments, hideReasons, nouns, u
                     className="comment-form card"
                     errorBag="comment-create"
                     resetOnSuccess
+                    onStart={() => registerOwnMutationCause(createMutationCause)}
                 >
                     {({ errors, processing }) => (
                         <>
                             <input type="hidden" name="_form" value="comment-create" />
                             <input type="hidden" name="draft_key" value={commentDraftKey} />
+                            <input type="hidden" name="cause" value={createMutationCause} />
                             <div className="field">
                                 <label htmlFor="comment-body">{text(messages, 'CommentFormLabel')}</label>
                                 <MarkdownEditor
