@@ -929,6 +929,13 @@ go-spa-sample#23 で修正された SPA 側の comment mutation regression を M
 - **stylelint は repo に導入しない**: logical property や specificity の確認には監査時だけ `npx` で使う。継続的な機械検査が必要なものは、stylelint config を持たず `TestStaticCSS` の低コスト invariant として必要なものだけ育てる。
 - **behavior hook は `data-*`、semantic state は class に残す**: JS/test/partial target が使う behavior hook は `data-*` へ寄せ、`diff-ctx` のような意味のある state/structure class は CSS がなくても残してよい。どちらでもない命名残りは markup から消す。
 
+## `@scope` 採用可否の事前調査（2026-12-13、実装なし）
+
+- **詳細な調査本文は sketch に置く**: selector 単位の棚卸し、browser version、scope root/limit、donut scope、proximity、specificity、将来必要な guard は [docs/sketch/ja/css-scope-adoption.md](../sketch/ja/css-scope-adoption.md) を正とする。
+- **現時点では採用も spike もしない**: `@scope` は Baseline 2026 newly available であり、repo の「Baseline newly available の機能は採用しない」方針をまだ満たさない。判断材料は足りるため最小 spike plan も作らない。
+- **実害を小さくできる候補は2系統だけ**: `.markdown-body code` の装飾が `pre code` に漏れて reset している箇所と、`.field > label` が `.label-picker > .label-option` に当たって override している箇所。それ以外の複雑 selector は state/sibling/media query/semantic class の問題であり、`@scope` の不足が主因ではない。
+- **再調査 trigger**: `@scope` が Baseline widely available になる、repo の support policy が変わる、または nested theme/component 状態の衝突が実害として出たときだけ再調査する。
+
 ## visual-diff に狭幅代表 shot を追加する（2026-12-12、`@layer` 移行の基盤）
 
 - **狭幅検証は storybook の `?w=360` ではなく実 viewport を使う**: `?w=360` は preview frame の幅だけなので、`@media (max-width: 40em)`、`@media (pointer: coarse)`、`nav-menu.js` の実挙動を固定できない。visual-diff では代表 story を touch 付き mobile-like な 360x800 viewport で撮り直す。
