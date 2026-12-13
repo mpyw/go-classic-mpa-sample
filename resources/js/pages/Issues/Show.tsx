@@ -59,12 +59,23 @@ type CommentItemProps = {
     locale: string;
     messages: Messages;
     noun: string;
+    registerMutationCause: (cause: string) => void;
 };
 
-function CommentItem({ comment, hideReasons, issueURLTemplate, issueID, locale, messages, noun }: CommentItemProps) {
+function CommentItem({
+    comment,
+    hideReasons,
+    issueURLTemplate,
+    issueID,
+    locale,
+    messages,
+    noun,
+    registerMutationCause,
+}: CommentItemProps) {
     const shared = useSharedProps();
     const [editVersion, setEditVersion] = useState<number | null>(null);
     const deleteDialogRef = useRef<HTMLDialogElement>(null);
+    const moderationCause = useMemo(newMutationCause, [comment.id, comment.hidden]);
     const editBag = `comment-edit-${comment.id}`;
     const editErrorId = `comment-edit-error-${comment.id}`;
     const editHintId = `comment-edit-hint-${comment.id}`;
@@ -171,7 +182,13 @@ function CommentItem({ comment, hideReasons, issueURLTemplate, issueID, locale, 
                     </button>
                 )}
                 {comment.hidden ? (
-                    <Form method="post" action={comment.urls.unhide} className="inline-form">
+                    <Form
+                        method="post"
+                        action={comment.urls.unhide}
+                        className="inline-form"
+                        onStart={() => registerMutationCause(moderationCause)}
+                    >
+                        <input type="hidden" name="cause" value={moderationCause} />
                         <button
                             type="submit"
                             className="comment-action"
@@ -188,7 +205,13 @@ function CommentItem({ comment, hideReasons, issueURLTemplate, issueID, locale, 
                         >
                             {text(messages, 'ActHide')}
                         </summary>
-                        <Form method="post" action={comment.urls.hide} className="hide-form">
+                        <Form
+                            method="post"
+                            action={comment.urls.hide}
+                            className="hide-form"
+                            onStart={() => registerMutationCause(moderationCause)}
+                        >
+                            <input type="hidden" name="cause" value={moderationCause} />
                             <label htmlFor={`hide-reason-comment-${comment.id}`}>
                                 {text(messages, 'HideReasonLabel')}
                             </label>
@@ -236,7 +259,10 @@ export default function Show({ workspace, issue, comments, hideReasons, nouns, u
     const shared = useSharedProps();
     const deleteIssueDialogRef = useRef<HTMLDialogElement>(null);
     const statusMutationCause = useMemo(newMutationCause, [issue.id, issue.status]);
-    const ownStatusMutationCauseRef = useRef('');
+    const ownMutationCausesRef = useRef(new Set<string>());
+    const registerOwnMutationCause = (cause: string) => {
+        ownMutationCausesRef.current.add(cause);
+    };
     const messages = mergedMessages(shared.messages, pageMessages);
     const [issueDeleted, setIssueDeleted] = useState(false);
     const commentDraftKey = markdownDraftKey(urls.comments, shared.auth.user?.id ?? null, 'comment-body');
@@ -256,12 +282,8 @@ export default function Show({ workspace, issue, comments, hideReasons, nouns, u
                 setIssueDeleted(true);
                 return { reload: false, disconnect: true };
             }
-            if (
-                event.type === 'status' &&
-                target === issue.id &&
-                change.cause !== undefined &&
-                change.cause === ownStatusMutationCauseRef.current
-            ) {
+            if (change.cause !== undefined && ownMutationCausesRef.current.has(change.cause)) {
+                ownMutationCausesRef.current.delete(change.cause);
                 return undefined;
             }
             if (event.type === 'edit' || event.type === 'status') {
@@ -353,9 +375,7 @@ export default function Show({ workspace, issue, comments, hideReasons, nouns, u
                         method="post"
                         action={urls.status}
                         className="inline-form"
-                        onStart={() => {
-                            ownStatusMutationCauseRef.current = statusMutationCause;
-                        }}
+                        onStart={() => registerOwnMutationCause(statusMutationCause)}
                     >
                         <input type="hidden" name="status" value={issue.status === 'open' ? 'closed' : 'open'} />
                         <input type="hidden" name="cause" value={statusMutationCause} />
@@ -422,6 +442,7 @@ export default function Show({ workspace, issue, comments, hideReasons, nouns, u
                                 locale={shared.locale}
                                 messages={messages}
                                 noun={nouns.comment}
+                                registerMutationCause={registerOwnMutationCause}
                             />
                         ))}
                     </ol>
