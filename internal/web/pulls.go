@@ -24,6 +24,8 @@ import (
 
 // pullListPage is the /pulls view model — the same filter-bar + pagination
 // structure as the issue list, minus labels.
+//
+//declscope:shared
 type pullListPage struct {
 	Title           string
 	Section         string
@@ -42,6 +44,8 @@ type pullListPage struct {
 
 // pullDetailPage is GET /pulls/{id}: conversation data from the DB plus
 // live git data (commits, mergeability) computed while the PR is open.
+//
+//declscope:shared
 type pullDetailPage struct {
 	Title          string
 	Section        string
@@ -60,6 +64,8 @@ type pullDetailPage struct {
 // pullFormPage backs both /pulls/new (base/head selects editable) and
 // /pulls/{id}/edit (title/body only — the ref pair is immutable, so the
 // selects render as static text when PR is non-nil).
+//
+//declscope:shared
 type pullFormPage struct {
 	Title     string
 	Heading   string
@@ -87,6 +93,8 @@ func (e pullFormErrors) any() bool { return e.Title != "" || e.Body != "" || e.R
 
 // pullMergePage is GET /pulls/{id}/merge — the confirmation page carrying
 // the live mergeability probe; a failed POST re-renders it with Error.
+//
+//declscope:shared
 type pullMergePage struct {
 	Title     string
 	Section   string
@@ -99,6 +107,8 @@ type pullMergePage struct {
 
 // pullFilesPage is GET /pulls/{id}/files — per-file diffs with per-line
 // review-comment forms, plus the comments already anchored there.
+//
+//declscope:shared
 type pullFilesPage struct {
 	Title     string
 	Section   string
@@ -112,6 +122,8 @@ type pullFilesPage struct {
 
 // openLineComment identifies the one row whose comment form is rendered.
 // Keeping the form server-rendered avoids one hidden form per diff line.
+//
+//declscope:shared
 type openLineComment struct {
 	Path string
 	Line int
@@ -120,6 +132,8 @@ type openLineComment struct {
 
 // pullFileView is one changed file: its diff split into numbered lines,
 // the anchored review comments, and a sanitized anchor id for #links.
+//
+//declscope:shared
 type pullFileView struct {
 	Change       gitrepo.FileChange
 	CommentPath  string // NewPath, or OldPath for deletions
@@ -133,6 +147,8 @@ type pullFileView struct {
 
 // diffLine is one parsed unified-diff row; Kind drives the CSS class and
 // which side's line number the comment form anchors to.
+//
+//declscope:shared
 type diffLine struct {
 	Kind         string // "meta" | "hunk" | "ctx" | "add" | "del"
 	OldNo        int
@@ -285,6 +301,8 @@ func parseOpenLineComment(q url.Values) *openLineComment {
 // annotateDiffLines adds the per-row GET link and marks the selected row.
 // The POST still carries path/line/side in hidden fields; only presentation
 // of the form is controlled by the GET.
+//
+//declscope:shared
 func annotateDiffLines(lines []diffLine, prID int64, ch gitrepo.FileChange, commentPath, anchor string, open *openLineComment, m *messages) {
 	for i := range lines {
 		line := &lines[i]
@@ -334,17 +352,6 @@ func fileAnchor(path string) string {
 		}
 	}
 	return "f-" + b.String()
-}
-
-// navWorkspace returns the default workspace for nav links only — pulls
-// pages are workspace-independent but the header's Issues/Discussions
-// links still need a slug to point at.
-func (h *handler) navWorkspace(r *http.Request) *store.Workspace {
-	wss, err := h.store.ListWorkspaces(r.Context())
-	if err != nil || len(wss) == 0 {
-		return nil
-	}
-	return wss[0]
 }
 
 // pullError maps store errors to responses — same shape as issueError.
@@ -1418,4 +1425,33 @@ func (h *handler) pullArticleFragment(w http.ResponseWriter, r *http.Request) {
 		User:           userFromContext(r.Context()),
 	}, localeFromContext(r.Context()))
 
+}
+
+// registerPullRoutes owns this feature's route registration. New assembles feature
+// registration entrypoints without knowing each handler method.
+//
+//declscope:shared
+func (h *handler) registerPullRoutes(mux *http.ServeMux) {
+	// Pull requests — workspace-independent, mounted only with a repo.
+	mux.HandleFunc("GET /pulls", h.listPulls)
+	mux.HandleFunc("GET /pulls/new", h.newPullForm)
+	mux.HandleFunc("POST /pulls", h.createPull)
+	mux.HandleFunc("GET /pulls/{id}", h.pullDetail)
+	mux.HandleFunc("GET /pulls/{id}/edit", h.editPullForm)
+	mux.HandleFunc("POST /pulls/{id}/edit", h.updatePull)
+	mux.HandleFunc("GET /pulls/{id}/files", h.pullFiles)
+	mux.HandleFunc("POST /pulls/{id}/comments", h.createPRComment)
+	mux.HandleFunc("GET /pulls/{id}/comments/{cid}/edit", h.editPRCommentForm)
+	mux.HandleFunc("POST /pulls/{id}/comments/{cid}/edit", h.updatePRComment)
+	mux.HandleFunc("GET /pulls/{id}/comments/{cid}/delete", h.confirmDeletePRComment)
+	mux.HandleFunc("POST /pulls/{id}/comments/{cid}/delete", h.deletePRComment)
+	mux.HandleFunc("POST /pulls/{id}/comments/{cid}/hide", h.hidePRComment)
+	mux.HandleFunc("POST /pulls/{id}/comments/{cid}/unhide", h.unhidePRComment)
+	mux.HandleFunc("POST /pulls/{id}/status", h.updatePullStatus)
+	mux.HandleFunc("POST /pulls/{id}/repair-pin", h.repairPullPin)
+	mux.HandleFunc("GET /pulls/{id}/merge", h.mergePullForm)
+	mux.HandleFunc("POST /pulls/{id}/merge", h.mergePull)
+	mux.HandleFunc("GET /pulls/{id}/events", h.pullEvents)
+	mux.HandleFunc("GET /pulls/{id}/fragments/comments", h.pullCommentsFragment)
+	mux.HandleFunc("GET /pulls/{id}/fragments/article", h.pullArticleFragment)
 }

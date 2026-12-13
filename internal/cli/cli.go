@@ -1,6 +1,6 @@
 // Package cli implements the gh-like command surface of the cmd/zatu
 // binary (docs/sketch/ja/cli-and-web-api.md, Phase 1 and 3). The commands
-// only know the Backend interface: locally it is *store.Store over -db,
+// only know the backend interface: locally it is *store.Store over -db,
 // remotely it is *client.Client over /api/v1 (--server/--token).
 //
 // Command grammar (gh-style):
@@ -26,24 +26,22 @@ package cli
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
-	"strconv"
-	"strings"
 
 	"github.com/podhmo/go-classic-mpa-sample/internal/client"
 	"github.com/podhmo/go-classic-mpa-sample/internal/gitrepo"
 	"github.com/podhmo/go-classic-mpa-sample/internal/store"
 )
 
-// Backend is the persistence contract the CLI needs — the same "service
+// backend is the persistence contract the CLI needs — the same "service
 // contract" web.Store and api.Store already are (the design memo's 同一契約
 // の 2 実装). *store.Store satisfies it directly; *client.Client satisfies
 // it over HTTP. Commands never learn which one they are talking to.
-type Backend interface {
+//
+//declscope:shared
+type backend interface {
 	ListIssues(ctx context.Context, f store.ListFilter) ([]*store.Issue, int, error)
 	GetIssue(ctx context.Context, id int64) (*store.Issue, error)
 	CreateIssue(ctx context.Context, in store.IssueInput, authorID int64) (int64, error)
@@ -101,11 +99,13 @@ type Backend interface {
 	DeleteWorkspace(ctx context.Context, slug string) error
 }
 
-// TokenStore is the extra contract "auth token" needs. Token management
+// tokenStore is the extra contract "auth token" needs. Token management
 // is a local-mode operation: it reads and writes the api_tokens table
 // directly instead of going through HTTP, so it needs the concrete
-// store, not just Backend.
-type TokenStore interface {
+// store, not just backend.
+//
+//declscope:shared
+type tokenStore interface {
 	UserByName(ctx context.Context, name string) (*store.User, error)
 	CreateAPIToken(ctx context.Context, userID int64) (string, error)
 	ListAPITokens(ctx context.Context) ([]*store.APIToken, error)
@@ -117,30 +117,34 @@ type TokenStore interface {
 // Options carries the invocation environment. The zero value is usable:
 // nil fields fall back to os.Stdout/os.Stderr/os.Stdin, os.Getenv, the real
 // store/client constructors, and the platform's browser opener.
+//
+//declscope:shared
 type Options struct {
 	Args   []string // argv after the program name; Args[0] is the resource group
-	Stdout io.Writer
-	Stderr io.Writer
-	Stdin  io.Reader
-	Getenv func(string) string
+	stdout io.Writer
+	stderr io.Writer
+	stdin  io.Reader
+	getenv func(string) string
 
 	// Factory seams for tests (and for keeping package cli independent of
 	// *store.Store's concrete type). Defaults hit the real implementations.
-	// ResolveRepo opens the git repo for local `pr` commands; nil (repo
+	// resolveRepo opens the git repo for local `pr` commands; nil (repo
 	// undetected) is the "not a git repository" exit path, an error only
 	// for an explicit --repo. Unused in remote mode.
-	ResolveRepo    func(ctx context.Context, dbPath, repoPath string) (*gitrepo.Repo, error)
-	OpenLocal      func(ctx context.Context, dbPath, ws string) (Backend, io.Closer, error)
-	OpenRemote     func(server, token, ws string) (Backend, error)
-	OpenTokenStore func(dbPath string) (TokenStore, error)
-	OpenBrowser    func(url string) error
+	resolveRepo        func(ctx context.Context, dbPath, repoPath string) (*gitrepo.Repo, error)
+	openLocal          func(ctx context.Context, dbPath, ws string) (backend, io.Closer, error)
+	openRemote         func(server, token, ws string) (backend, error)
+	openTokenStoreFunc func(dbPath string) (tokenStore, error)
+	openBrowser        func(url string) error
 }
 
 // Exit codes returned by Run.
+//
+//declscope:shared
 const (
-	ExitOK    = 0
-	ExitError = 1
-	ExitUsage = 2
+	exitOK    = 0
+	exitError = 1
+	exitUsage = 2
 )
 
 // Run executes the CLI described by o and returns the process exit code.
@@ -148,8 +152,8 @@ func Run(ctx context.Context, o Options) int {
 	o = o.withDefaults()
 	args := o.Args
 	if len(args) == 0 || isHelpArg(args[0]) {
-		o.printUsage(o.Stdout)
-		return ExitOK
+		o.printUsage(o.stdout)
+		return exitOK
 	}
 	var err error
 	switch args[0] {
@@ -175,58 +179,39 @@ func Run(ctx context.Context, o Options) int {
 		err = usageError{msg: fmt.Sprintf("unknown command %q", args[0])}
 	}
 	if err == nil {
-		return ExitOK
+		return exitOK
 	}
 	if errors.Is(err, errHelp) {
-		return ExitOK
+		return exitOK
 	}
 	if ue, ok := errors.AsType[usageError](err); ok {
-		fmt.Fprintf(o.Stderr, "Error: %v\n\n", ue.msg)
+		fmt.Fprintf(o.stderr, "Error: %v\n\n", ue.msg)
 		if ue.usage != "" {
-			fmt.Fprint(o.Stderr, ue.usage)
+			fmt.Fprint(o.stderr, ue.usage)
 		} else {
-			o.printUsage(o.Stderr)
+			o.printUsage(o.stderr)
 		}
-		return ExitUsage
+		return exitUsage
 	}
-	fmt.Fprintf(o.Stderr, "Error: %v\n", err)
-	return ExitError
-}
-
-// usageError marks misuse (bad flags, missing args) — exit 2 with usage.
-// usage is a pre-rendered leaf help text when the error belongs to one
-// leaf command; empty means fall back to top-level usage.
-type usageError struct {
-	msg   string
-	usage string
-}
-
-func (e usageError) Error() string { return e.msg }
-
-// errHelp means -h/--help was passed and the relevant help text was
-// already printed; Run maps it to a clean exit rather than an error.
-var errHelp = errors.New("cli: help requested")
-
-// isHelpArg reports whether s asks for help at any command level.
-func isHelpArg(s string) bool {
-	return s == "help" || s == "--help" || s == "-h"
+	fmt.Fprintf(o.stderr, "Error: %v\n", err)
+	return exitError
 }
 
 func (o Options) withDefaults() Options {
-	if o.Stdout == nil {
-		o.Stdout = os.Stdout
+	if o.stdout == nil {
+		o.stdout = os.Stdout
 	}
-	if o.Stderr == nil {
-		o.Stderr = os.Stderr
+	if o.stderr == nil {
+		o.stderr = os.Stderr
 	}
-	if o.Stdin == nil {
-		o.Stdin = os.Stdin
+	if o.stdin == nil {
+		o.stdin = os.Stdin
 	}
-	if o.Getenv == nil {
-		o.Getenv = os.Getenv
+	if o.getenv == nil {
+		o.getenv = os.Getenv
 	}
-	if o.OpenLocal == nil {
-		o.OpenLocal = func(ctx context.Context, dbPath, ws string) (Backend, io.Closer, error) {
+	if o.openLocal == nil {
+		o.openLocal = func(ctx context.Context, dbPath, ws string) (backend, io.Closer, error) {
 			st, err := store.Open(dbPath)
 			if err != nil {
 				return nil, nil, err
@@ -239,27 +224,27 @@ func (o Options) withDefaults() Options {
 			return be, st, nil
 		}
 	}
-	if o.ResolveRepo == nil {
-		o.ResolveRepo = func(ctx context.Context, dbPath, repoPath string) (*gitrepo.Repo, error) {
+	if o.resolveRepo == nil {
+		o.resolveRepo = func(ctx context.Context, dbPath, repoPath string) (*gitrepo.Repo, error) {
 			return gitrepo.Resolve(ctx, gitrepo.Options{
 				RepoPath: repoPath,
-				EnvRepo:  o.Getenv("ZATUDAN_REPO"),
+				EnvRepo:  o.getenv("ZATUDAN_REPO"),
 				DBPath:   dbPath,
 			})
 		}
 	}
-	if o.OpenRemote == nil {
-		o.OpenRemote = func(server, token, ws string) (Backend, error) {
+	if o.openRemote == nil {
+		o.openRemote = func(server, token, ws string) (backend, error) {
 			return client.New(server, token).In(ws), nil
 		}
 	}
-	if o.OpenTokenStore == nil {
-		o.OpenTokenStore = func(dbPath string) (TokenStore, error) {
+	if o.openTokenStoreFunc == nil {
+		o.openTokenStoreFunc = func(dbPath string) (tokenStore, error) {
 			return store.Open(dbPath)
 		}
 	}
-	if o.OpenBrowser == nil {
-		o.OpenBrowser = openBrowser
+	if o.openBrowser == nil {
+		o.openBrowser = openBrowser
 	}
 	return o
 }
@@ -316,224 +301,4 @@ Help is hierarchical:
 
 Exit codes: 0 ok, 1 error, 2 usage.
 `)
-}
-
-// backendFlags are the flags every resource command accepts. They are
-// defined per-leaf-command flagset because flag.Parse stops at the first
-// positional argument — `zatu issue list --db x` must parse --db itself.
-type backendFlags struct {
-	db     string
-	server string
-	token  string
-	ws     string
-}
-
-func (o Options) addBackendFlags(fs *flag.FlagSet) *backendFlags {
-	b := &backendFlags{}
-	fs.StringVar(&b.db, "db", o.Getenv("ZATUDAN_DB"), "SQLite database file for local mode (env ZATUDAN_DB, default zatudan.db)")
-	fs.StringVar(&b.server, "server", o.Getenv("ZATUDAN_SERVER"), "server base URL for remote mode (env ZATUDAN_SERVER)")
-	fs.StringVar(&b.token, "token", o.Getenv("ZATUDAN_TOKEN"), "Bearer token for remote mode (env ZATUDAN_TOKEN)")
-	fs.StringVar(&b.ws, "workspace", o.Getenv("ZATUDAN_WORKSPACE"), `workspace slug for issue/discussion commands (env ZATUDAN_WORKSPACE, default "default")`)
-	return b
-}
-
-// dbPath resolves the local database path, defaulting to zatudan.db like
-// the server's -db flag. Agents that need cross-directory coordination opt
-// into a shared path explicitly through --db or ZATUDAN_DB.
-// wsSlug resolves the workspace scope, defaulting to "default" — the one
-// every fresh database starts with.
-func (b *backendFlags) wsSlug() string {
-	if b.ws == "" {
-		return store.DefaultWorkspaceSlug
-	}
-	return b.ws
-}
-
-func (b *backendFlags) dbPath() string {
-	if b.db == "" {
-		return "zatudan.db"
-	}
-	return b.db
-}
-
-// backend opens the Backend for the given flags: --server/ZATUDAN_SERVER
-// selects remote mode, anything else opens the local database. The
-// returned io.Closer is nil for remote backends.
-func (o Options) backend(ctx context.Context, b *backendFlags) (Backend, io.Closer, error) {
-	return o.backendIn(ctx, b, b.wsSlug())
-}
-
-// backendIn opens the Backend scoped to an explicit workspace slug; ws==""
-// means unscoped (workspace management verbs must work even when no
-// workspace exists — e.g. after deleting default).
-func (o Options) backendIn(ctx context.Context, b *backendFlags, ws string) (Backend, io.Closer, error) {
-	if b.server != "" {
-		warnPlaintext(o.Stderr, b.server, b.token)
-		be, err := o.OpenRemote(b.server, b.token, ws)
-		return be, nil, err
-	}
-	return o.OpenLocal(ctx, b.dbPath(), ws)
-}
-
-// warnPlaintext warns when an API token is about to travel over
-// unencrypted HTTP to a non-loopback host — anyone on the path could
-// replay it. A warning rather than an error: http to loopback is the
-// normal case, and a hard refusal would also block exotic-but-valid
-// setups (a trusted LAN box, an SSH tunnel).
-func warnPlaintext(w io.Writer, server, token string) {
-	if token == "" {
-		return
-	}
-	u, err := url.Parse(server)
-	if err != nil || u.Scheme != "http" {
-		return
-	}
-	switch u.Hostname() {
-	case "localhost", "127.0.0.1", "::1":
-		return
-	}
-	fmt.Fprintf(w, "warning: %s is plaintext http; the API token will be sent unencrypted\n", server)
-}
-
-// nameFlag is a repeatable string flag (--label a --label b).
-type nameFlag []string
-
-func (n *nameFlag) String() string { return strings.Join(*n, ",") }
-func (n *nameFlag) Set(v string) error {
-	*n = append(*n, v)
-	return nil
-}
-
-// issueNumber parses a positional issue/comment id argument.
-func issueNumber(args []string, i int) (int64, error) {
-	return argNumber(args, i, "issue")
-}
-
-// argNumber parses a positional id argument; noun names the resource in
-// error messages ("issue", "discussion").
-func argNumber(args []string, i int, noun string) (int64, error) {
-	if len(args) <= i {
-		return 0, usageError{msg: "missing " + noun + " number"}
-	}
-	n, err := strconv.ParseInt(args[i], 10, 64)
-	if err != nil || n < 1 {
-		return 0, usageError{msg: fmt.Sprintf("invalid %s number %q", noun, args[i])}
-	}
-	return n, nil
-}
-
-// parseLeaf parses a leaf command's args, rejecting leftover positionals.
-// argHint is the leaf's argument synopsis for the --help usage line
-// ("N --body B"); every leaf implicitly accepts the backend flags, so
-// "[flags]" is appended unconditionally. flag.Parse stops at the first
-// positional, so it is re-run on the remainder — gh-style
-// `issue view 1 --json title` parses the same as `issue view --json title 1`.
-// -h/--help prints the leaf's usage and flag list, then bubbles up as
-// errHelp.
-func (o Options) parseLeaf(fs *flag.FlagSet, argHint string, args []string, allow int) ([]string, error) {
-	fs.SetOutput(io.Discard)
-	var positional []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				o.printLeafUsage(fs, argHint)
-				return nil, errHelp
-			}
-			return nil, leafUsageError(fs, argHint, err.Error())
-		}
-		rest := fs.Args()
-		if len(rest) == 0 {
-			break
-		}
-		positional = append(positional, rest[0])
-		if len(positional) > allow {
-			return nil, leafUsageError(fs, argHint, fmt.Sprintf("unexpected arguments: %s", strings.Join(positional[allow:], " ")))
-		}
-		args = rest[1:]
-	}
-	return positional, nil
-}
-
-// printLeafUsage writes one leaf command's usage line plus its flag set
-// (the flag definitions are the source of truth — no duplicated flag
-// lists in help strings). The flag package's own "Usage of ..." header
-// stays on io.Discard; this replaces it.
-func (o Options) printLeafUsage(fs *flag.FlagSet, argHint string) {
-	renderLeafUsage(o.Stdout, fs, argHint)
-}
-
-func leafUsageError(fs *flag.FlagSet, argHint, msg string) error {
-	var b strings.Builder
-	renderLeafUsage(&b, fs, argHint)
-	return usageError{msg: msg, usage: b.String()}
-}
-
-func renderLeafUsage(w io.Writer, fs *flag.FlagSet, argHint string) {
-	fmt.Fprintf(w, "usage: zatu %s", fs.Name())
-	if argHint != "" {
-		fmt.Fprintf(w, " %s", argHint)
-	}
-	fmt.Fprint(w, " [flags]\n")
-	extra := leafHelpExtras[fs.Name()]
-	if extra.summary != "" {
-		fmt.Fprintf(w, "\n%s\n", extra.summary)
-	}
-	hasFlags := false
-	fs.VisitAll(func(*flag.Flag) { hasFlags = true })
-	if hasFlags {
-		fmt.Fprint(w, "\noptions:\n")
-		fs.SetOutput(w)
-		fs.PrintDefaults()
-		fs.SetOutput(io.Discard)
-	}
-	if extra.examples != "" {
-		fmt.Fprintf(w, "\nexamples:\n%s\n", extra.examples)
-	}
-	if extra.notes != "" {
-		fmt.Fprintf(w, "\nnotes:\n  %s\n", extra.notes)
-	}
-}
-
-// readBody resolves --body / --body-file ("-" means stdin), exactly like
-// gh's --body-file convention.
-func (o Options) readBody(body, bodyFile string) (string, error) {
-	if bodyFile == "" {
-		return body, nil
-	}
-	var data []byte
-	var err error
-	if bodyFile == "-" {
-		data, err = io.ReadAll(o.Stdin)
-	} else {
-		data, err = os.ReadFile(bodyFile)
-	}
-	if err != nil {
-		return "", fmt.Errorf("read body file: %w", err)
-	}
-	return string(data), nil
-}
-
-// resolveLabelIDs maps label names to ids through the backend's label list
-// (the CLI takes names like gh's --label, the store takes ids).
-func resolveLabelIDs(ctx context.Context, b Backend, kind string, names []string) ([]int64, error) {
-	if len(names) == 0 {
-		return nil, nil
-	}
-	all, err := b.ListLabels(ctx, kind)
-	if err != nil {
-		return nil, err
-	}
-	byName := map[string]int64{}
-	for _, l := range all {
-		byName[l.Name] = l.ID
-	}
-	var ids []int64
-	for _, n := range names {
-		id, ok := byName[n]
-		if !ok {
-			return nil, fmt.Errorf("unknown label: %s", n)
-		}
-		ids = append(ids, id)
-	}
-	return ids, nil
 }

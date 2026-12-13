@@ -28,12 +28,13 @@ itself is the object being managed.
 "zatu workspace <action> --help" shows an action's flags.
 `
 
+//declscope:shared
 func workspaceCmd(ctx context.Context, o Options, args []string) error {
 	if len(args) == 0 {
 		return usageError{msg: "workspace requires a verb: list|create|delete"}
 	}
 	if isHelpArg(args[0]) {
-		fmt.Fprint(o.Stdout, workspaceUsage)
+		fmt.Fprint(o.stdout, workspaceUsage)
 		return nil
 	}
 	switch args[0] {
@@ -68,7 +69,7 @@ func workspaceList(ctx context.Context, o Options, args []string) error {
 		return err
 	}
 	for _, ws := range wss {
-		fmt.Fprintf(o.Stdout, "%s\t%s\tissues=%d discussions=%d\n", ws.Slug, ws.Name, ws.IssueCount, ws.DiscussionCount)
+		fmt.Fprintf(o.stdout, "%s\t%s\tissues=%d discussions=%d\n", ws.Slug, ws.Name, ws.IssueCount, ws.DiscussionCount)
 	}
 	return nil
 }
@@ -98,7 +99,7 @@ func workspaceCreate(ctx context.Context, o Options, args []string) error {
 			}
 			return m
 		}() {
-			fmt.Fprintf(o.Stderr, "%s: %s\n", f, msg)
+			fmt.Fprintf(o.stderr, "%s: %s\n", f, msg)
 		}
 		return usageError{msg: "invalid workspace input"}
 	}
@@ -112,7 +113,7 @@ func workspaceCreate(ctx context.Context, o Options, args []string) error {
 	if _, err := b.CreateWorkspace(ctx, input); err != nil {
 		return err
 	}
-	fmt.Fprintf(o.Stdout, "workspace %q created\n", input.Slug)
+	fmt.Fprintf(o.stdout, "workspace %q created\n", input.Slug)
 	return nil
 }
 
@@ -137,6 +138,6 @@ func workspaceDelete(ctx context.Context, o Options, args []string) error {
 	if err := b.DeleteWorkspace(ctx, slug); err != nil {
 		return err
 	}
-	fmt.Fprintf(o.Stdout, "workspace %q deleted\n", slug)
+	fmt.Fprintf(o.stdout, "workspace %q deleted\n", slug)
 	return nil
 }
