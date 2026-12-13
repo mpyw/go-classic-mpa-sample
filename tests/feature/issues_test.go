@@ -982,13 +982,24 @@ func TestIssueCommentHideUnhideUseLaravelCSRFAndPartialFragments(t *testing.T) {
 	client.Get(detailURL).AssertOK().AssertSee(`action="` + hideURL + `"`)
 	partialClient := client.WithHeader("X-Partial", "1")
 
-	res := partialClient.Post(hideURL, url.Values{"reason": {moderation.HideReasonSpam}})
+	beforeHide, err := actions.LatestChangeSeq(client.Context())
+	if err != nil {
+		t.Fatalf("LatestChangeSeq before hide: %v", err)
+	}
+	res := partialClient.Post(hideURL, url.Values{"reason": {moderation.HideReasonSpam}, "cause": {"moderation-mutation-1"}})
 	res.AssertOK().
 		AssertSee("marked as spam").
 		AssertSee(`action="` + unhideURL + `"`).
 		AssertSee(`name="_token"`)
 	if !strings.HasPrefix(strings.TrimSpace(res.Body), `<li class="card comment comment-hidden" id="comment-`) {
 		t.Fatalf("partial hide response is not the hidden comment fragment: %.160q", res.Body)
+	}
+	hideChanges, err := actions.ListChanges(client.Context(), beforeHide)
+	if err != nil {
+		t.Fatalf("ListChanges after hide: %v", err)
+	}
+	if len(hideChanges) != 1 || hideChanges[0].Cause != "moderation-mutation-1" {
+		t.Fatalf("hide changes = %+v, want one change with cause moderation-mutation-1", hideChanges)
 	}
 	current, err := model.Find[models.Comment](client.Context(), comment.ID)
 	if err != nil {
@@ -998,16 +1009,29 @@ func TestIssueCommentHideUnhideUseLaravelCSRFAndPartialFragments(t *testing.T) {
 		t.Errorf("comment moderation = %+v, want hidden spam", current)
 	}
 
-	res = partialClient.Post(unhideURL, url.Values{})
+	beforeUnhide, err := actions.LatestChangeSeq(client.Context())
+	if err != nil {
+		t.Fatalf("LatestChangeSeq before unhide: %v", err)
+	}
+	res = partialClient.Post(unhideURL, url.Values{"cause": {"moderation-mutation-2"}})
 	res.AssertOK().
 		AssertSee("moderated <strong>comment</strong>").
 		AssertSee(`action="` + hideURL + `"`).
 		AssertDontSee("comment-hidden")
+	unhideChanges, err := actions.ListChanges(client.Context(), beforeUnhide)
+	if err != nil {
+		t.Fatalf("ListChanges after unhide: %v", err)
+	}
+	if len(unhideChanges) != 1 || unhideChanges[0].Cause != "moderation-mutation-2" {
+		t.Fatalf("unhide changes = %+v, want one change with cause moderation-mutation-2", unhideChanges)
+	}
 
 	client.WithoutRedirects().Post(hideURL, url.Values{"reason": {moderation.HideReasonOutdated}}).
 		AssertStatus(http.StatusSeeOther).
 		AssertRedirect(fmt.Sprintf("%s#comment-%d", detailURL, comment.ID))
 	client.Post(hideURL, url.Values{"reason": {"bogus"}}).AssertStatus(http.StatusBadRequest)
+	client.Post(hideURL, url.Values{"reason": {moderation.HideReasonSpam}, "cause": {strings.Repeat("x", 129)}}).AssertStatus(http.StatusBadRequest)
+	client.Post(unhideURL, url.Values{"cause": {strings.Repeat("x", 129)}}).AssertStatus(http.StatusBadRequest)
 }
 
 func TestIssueMarkdownUsesLaravelRoute(t *testing.T) {

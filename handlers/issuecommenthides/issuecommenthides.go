@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"go.laravel.com/validation/rule"
 	lweb "go.laravel.com/web"
 
 	"github.com/podhmo/go-classic-mpa-sample/actions"
@@ -34,19 +35,29 @@ func setHidden(r *lweb.Request, hide bool) *lweb.Response {
 	if err != nil {
 		return workspace.Error(err)
 	}
-	reason := ""
-	if hide {
-		form, err := r.Validate[moderation.HideForm]()
-		if err != nil {
-			var inputErr *lweb.InputError
-			if errors.As(err, &inputErr) {
-				return apperror.Failure(http.StatusBadRequest, "ErrBadRequestH", "ErrHideReason", nil)
-			}
-			return lweb.Fail(err)
-		}
-		reason = form.Reason
+	var form struct {
+		Reason string `json:"reason"`
+		Cause  string `json:"cause"`
 	}
-	if err := actions.SetCommentHidden(r, page.Issue.ID, page.Comment.ID, reason); err != nil {
+	var validateErr error
+	if hide {
+		validateErr = r.ValidateInto(&form,
+			rule.Field(&form.Reason, rule.Required, rule.In(moderation.HideReasons...)),
+			rule.Field(&form.Cause, rule.Max(128)),
+		)
+	} else {
+		validateErr = r.ValidateInto(&form,
+			rule.Field(&form.Cause, rule.Max(128)),
+		)
+	}
+	if validateErr != nil {
+		var inputErr *lweb.InputError
+		if errors.As(validateErr, &inputErr) {
+			return apperror.Failure(http.StatusBadRequest, "ErrBadRequestH", "ErrHideReason", nil)
+		}
+		return lweb.Fail(validateErr)
+	}
+	if err := actions.SetCommentHiddenWithCause(r, page.Issue.ID, page.Comment.ID, form.Reason, form.Cause); err != nil {
 		if errors.Is(err, actions.ErrInvalidHideReason) {
 			return apperror.Failure(http.StatusBadRequest, "ErrBadRequestH", "ErrHideReason", err)
 		}

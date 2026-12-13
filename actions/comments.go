@@ -96,6 +96,13 @@ func DeleteComment(ctx context.Context, issueID, commentID int64) error {
 // it when reason is empty. Moderation does not bump the parent issue's
 // activity timestamp.
 func SetCommentHidden(ctx context.Context, issueID, commentID int64, reason string) error {
+	return SetCommentHiddenWithCause(ctx, issueID, commentID, reason, "")
+}
+
+// SetCommentHiddenWithCause is SetCommentHidden with an opaque client mutation
+// token copied into the resulting change hint. The token is correlation
+// metadata, not authentication.
+func SetCommentHiddenWithCause(ctx context.Context, issueID, commentID int64, reason string, cause string) error {
 	if reason != "" && !moderation.ValidHideReason(reason) {
 		return ErrInvalidHideReason
 	}
@@ -112,6 +119,6 @@ func SetCommentHidden(ctx context.Context, issueID, commentID int64, reason stri
 		if affected == 0 {
 			return sql.ErrNoRows
 		}
-		return RecordChange(ctx, liveupdates.Change{Topic: liveupdates.IssueTopic(issueID), Kind: liveupdates.KindComment, Target: commentID})
+		return RecordChange(ctx, liveupdates.Change{Topic: liveupdates.IssueTopic(issueID), Kind: liveupdates.KindComment, Target: commentID, Cause: cause})
 	})
 }
