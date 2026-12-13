@@ -239,6 +239,10 @@ serving側は `Router.StaticFS` のようなpublic全体の一般化ではなく
 
 repo-local adapterを今回も作らない判断は変わらない。upstream `vite` はmanifest schema、entry CSS/modulepreload順、SRI、dev hot、CSP nonce、`Asset`/`ManifestHash`を一体で所有しているので、zatudanがmanifest parserだけ写すとupstream改善から外れる。必要なのはserve用bytes hookだけではなく、frameworkが同じresolution結果をFSから計算できることである。`//go:embed` はcompile時にgenerated filesが必要で、package外のparent directoryを参照できないため、将来zatudan側で採用する時はembed可能なpackage内へbuild outputを出力するか、release時に `public/build` をembed用directoryへcopyする必要がある。これはupstream APIとは別のapplication packaging問題である。
 
+2026-12-13にapplication-side overrideを再評価し、2026-12-12の「embedへ差し替える拡張点はない」という表現はdefault wiring限定だったと訂正する。`laravel.Options.ViewFuncs` はbuilt-in helperと同名の`vite`/`viteAsset`/`viteReactRefresh`をparse時のfunc mapへ後からcopyできるため、root viewのasset tag生成自体はzatudan側でoverrideできる。`inertia.Middleware.Version`もexplicit funcを渡せるため、asset versionをdefaultの`vite.From(r).ManifestHash()`から切り離せる。`/build` handlerはすでにrepo-localなので、framework APIだけを見ればembed adapterは不可能ではない。
+
+それでもprototypeにrepo-local adapterを実装しない判断は変わらない。tag overrideは可能でも、hot file優先、`.vite/manifest.json`と`manifest.json`の解決、entry imports/CSS/modulepreload順、SRI、CSP nonce、cache/reload semantics、manifest hashをupstreamと同じに保つ必要があり、これは小さいglueではなく`vite` packageの責務複製である。devでは`public/hot`をdiskから読み、productionではembedded immutable FSを読む分岐も必要で、hot混入事故を避けるpackaging ruleまで持つ。したがって今回の結論は「upstream APIがなく不可能」ではなく、「application-side overrideで無理やり実装できるが、 upstream `vite.NewFS`相当がない限り保守costが高く、application packaging問題も別途残るのでprototypeでは実装しない」である。実験対象のInertia protocol/UX評価にはasset byteの置き場所が影響しないため、`public/build` artifact配備を継続する。
+
 
 ### Vite dev server / HMR
 

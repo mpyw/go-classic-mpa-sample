@@ -12,7 +12,7 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
-- [ ] **Inertia single-binary Vite asset embedding evaluation**: CSR-onlyでもsingle binaryへ戻せるかを、upstream `ViewFuncs` override / `inertia.Middleware.Version` override / repo-local `/build` handlerの実装形状から評価する。artifactをGo compile時にembedへ載せるpipelineが必要か、hot/dev fallbackとmanifest/version解決をどこへ置くべきかを [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+- [x] **Inertia single-binary Vite asset embedding evaluation**: CSR-onlyでもsingle binaryへ戻せるかを、upstream `ViewFuncs` override / `inertia.Middleware.Version` override / repo-local `/build` handlerの実装形状から評価する。artifactをGo compile時にembedへ載せるpipelineが必要か、hot/dev fallbackとmanifest/version解決をどこへ置くべきかを [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia list resync announcement specificity evaluation**: issue detailのhidden foreground resyncはpure helperでnew commentだけ特別扱いへ仕様化した。issue list/workspace indexでもnew issue/workspaceなどをinferすべきか、filter/pagination/visible snapshotの曖昧さによりgeneric `Updated.`へ留めるべきかを評価し、判断を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
