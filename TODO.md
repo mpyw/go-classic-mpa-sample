@@ -12,6 +12,8 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
+- [ ] **Inertia markdown upstream boundary residual evaluation**: 残差分のunderscore emphasis parser-order、attribute entity decoding、indent/unterminated HTML blockについて、repo-local extensionで安全に埋められる部分が本当にないかをparser probeで再評価する。upstream境界が必要ならその最小APIを具体的に [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+
 - [x] **Inertia processing harness server-state boundary evaluation**: Vite fixtureの303 harnessはone-time result tokenを持つが、real session/cookie validation、server flash old input、実data mutationを持たない。これらをfixtureへ寄せるとprotocol/Form状態の有益な検証になるか、実サーバ検証との重複または人工的な二重実装になるかを評価し、実装判断を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia explicit programmatic visit attribution evaluation**: programmatic visit action logは同期click起因ならbutton/fixture/variantを推定できるが、click task外のasync callbackやcomponent/callback identityは自動推定できない。`PendingVisit.headers`/`data`にcaller-supplied attribution metadataを乗せられるか小さいfixtureで評価し、public contract上の限界と実装可能範囲を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
