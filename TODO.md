@@ -12,7 +12,7 @@ Module path: `github.com/podhmo/go-classic-mpa-sample`
 
 ## To Be Implemented
 
-- [ ] **Inertia causation echo suppression applicability boundary**: `cause` tokenによるecho suppressionは、comment edit/deleteやissue editなど全mutationへ一律に広げるべきかを評価する。suppressionが適切なのはmutation自身がflash notice toastなどdirect feedbackを返す場合だけかをhandler実装から確認し、判断を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
+- [x] **Inertia causation echo suppression applicability boundary**: `cause` tokenによるecho suppressionは、comment edit/deleteやissue editなど全mutationへ一律に広げるべきかを評価する。suppressionが適切なのはmutation自身がflash notice toastなどdirect feedbackを返す場合だけかをhandler実装から確認し、判断を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) / [inertia-rewrite.md](docs/sketch/ja/inertia-rewrite.md) へ記録する。
 
 - [x] **Inertia comment moderation causation echo suppression**: issue statusだけにあるopaque mutation causeをcomment hide/unhideにも広げ、自分のInertia mutationではvisual toastだけへ揃えてpolite SSE announcementを抑制する。他viewerでは従来どおりreload/announceされること、actor/session attributionではない限界を [inertia-prototype-notes.md](docs/sketch/ja/inertia-prototype-notes.md) へ記録する。
 

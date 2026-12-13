@@ -353,7 +353,7 @@ client-side rendererを正にすると、次が変わる。
 
 ## 7. live updateの置き換え
 
-SSE endpointと `liveupdates.Hub` はHTML fragmentに依存しない。event payloadは `{kind,target,parent,seq}` のhintなので、そのままInertia clientで使える。issue statusとcomment hide/unhideではoptional `cause`を足し、browser mutationのecho correlationに使う。tokenはtab-localなecho専用でactor identityではなく、自分のmutationではvisual toastだけに揃えてpolite live regionの重複announcementを抑える。comment edit/removeや他resourceは未適用で、本番採用時はmutation種別ごとに要否を判断する。残すのはSSE、消すのはfragment GETとDOM差し替え。
+SSE endpointと `liveupdates.Hub` はHTML fragmentに依存しない。event payloadは `{kind,target,parent,seq}` のhintなので、そのままInertia clientで使える。issue statusとcomment hide/unhideではoptional `cause`を足し、browser mutationのecho correlationに使う。tokenはtab-localなecho専用でactor identityではなく、自分のmutationではvisual toastだけに揃えてpolite live regionの重複announcementを抑える。comment edit/deleteとissue editはflash noticeを返さずSSE generic announcementが唯一のconfirmed feedbackなので2026-12-13に`cause`非適用と判断した。suppressionはmutation responseがdirect feedbackを返すmutation限定の仕組みで、edit/delete成功toastを将来追加するなら再評価する。残すのはSSE、消すのはfragment GETとDOM差し替え。
 
 ```ts
 useLiveUpdates(eventsUrl, {
