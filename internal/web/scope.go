@@ -13,34 +13,47 @@ import (
 // address, not a redirect hint.
 //
 //declscope:shared
-func (h *handler) scoped(fn func(http.ResponseWriter, *http.Request, *store.Workspace, WorkspaceStore)) http.HandlerFunc {
+func (h *handler) scoped[S any](fn func(http.ResponseWriter, *http.Request, *store.Workspace, S)) http.HandlerFunc {
 	return h.scopedWorkspace(fn, false)
 }
 
-// scopedWithCounts is for workspace-management screens that render the
-// number of contents being deleted. Ordinary scoped routes use the count-free
-// lookup because they never display those totals.
+// scopedWorkspaceOnly is for routes that need the resolved workspace but no
+// workspace resources (workspace administration, markdown preview).
 //
 //declscope:shared
-func (h *handler) scopedWithCounts(fn func(http.ResponseWriter, *http.Request, *store.Workspace, WorkspaceStore)) http.HandlerFunc {
-	return h.scopedWorkspace(fn, true)
-}
-
-func (h *handler) scopedWorkspace(fn func(http.ResponseWriter, *http.Request, *store.Workspace, WorkspaceStore), withCounts bool) http.HandlerFunc {
+func (h *handler) scopedWorkspaceOnly(fn func(http.ResponseWriter, *http.Request, *store.Workspace), withCounts bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var ws *store.Workspace
-		var err error
-		if withCounts {
-			ws, err = h.store.WorkspaceBySlug(r.Context(), r.PathValue("ws"))
-		} else {
-			ws, err = h.store.WorkspaceRefBySlug(r.Context(), r.PathValue("ws"))
-		}
-		if err != nil {
-			h.workspaceError(w, r, err)
+		ws, ok := h.resolveWorkspace(w, r, withCounts)
+		if !ok {
 			return
 		}
-		fn(w, r, ws, h.workspaceStore(ws))
+		fn(w, r, ws)
 	}
+}
+
+func (h *handler) scopedWorkspace[S any](fn func(http.ResponseWriter, *http.Request, *store.Workspace, S), withCounts bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ws, ok := h.resolveWorkspace(w, r, withCounts)
+		if !ok {
+			return
+		}
+		fn(w, r, ws, h.workspaceStore(ws).(S))
+	}
+}
+
+func (h *handler) resolveWorkspace(w http.ResponseWriter, r *http.Request, withCounts bool) (*store.Workspace, bool) {
+	var ws *store.Workspace
+	var err error
+	if withCounts {
+		ws, err = h.workspaces.WorkspaceBySlug(r.Context(), r.PathValue("ws"))
+	} else {
+		ws, err = h.workspaces.WorkspaceRefBySlug(r.Context(), r.PathValue("ws"))
+	}
+	if err != nil {
+		h.workspaceError(w, r, err)
+		return nil, false
+	}
+	return ws, true
 }
 
 // redirectWorkspaceMismatch performs the HTML-only canonical redirect for
@@ -54,7 +67,7 @@ func (h *handler) redirectWorkspaceMismatch(w http.ResponseWriter, r *http.Reque
 	if !ok || realWSID == ws.ID || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
 		return false
 	}
-	real, lookupErr := h.store.WorkspaceByID(r.Context(), realWSID)
+	real, lookupErr := h.workspaces.WorkspaceByID(r.Context(), realWSID)
 	if lookupErr != nil {
 		h.internalError(w, r, lookupErr)
 		return true
