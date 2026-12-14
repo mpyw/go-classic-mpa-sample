@@ -23,21 +23,40 @@ var ErrDuplicateName = errors.New("store: user name already taken")
 // "no such user" and "wrong password" so callers cannot enumerate names.
 var ErrInvalidCredentials = errors.New("store: invalid name or password")
 
+const (
+	userCreatedViaUnknown = "unknown"
+	userCreatedViaWeb     = "web"
+	userCreatedViaLocalAs = "local-as"
+)
+
+//declscope:shared
+const userCreatedViaSeed = "seed"
+
 // User is a registered account. Name is both the login name and the
-// display name (splitting them is future work).
+// display name (splitting them is future work). CreatedVia records which
+// path created the row: web registration, demo seeding, local --as
+// provisioning, or unknown for rows migrated from before the column.
 type User struct {
-	ID        int64
-	Name      string
-	CreatedAt time.Time
+	ID         int64
+	Name       string
+	CreatedAt  time.Time
+	CreatedVia string
 }
 
-// CreateUser inserts a user with a pre-computed PHC password hash (see
-// internal/auth.HashPassword). Returns ErrDuplicateName when the name is
-// already taken.
+// CreateUser inserts a web-registered user with a pre-computed PHC
+// password hash (see internal/auth.HashPassword). Returns
+// ErrDuplicateName when the name is already taken.
 func (s *Store) CreateUser(ctx context.Context, name, passwordHash string) (int64, error) {
+	return s.createUser(ctx, name, passwordHash, userCreatedViaWeb)
+}
+
+// createUser is the shared insert behind the creation paths. CreateUser
+// is the web-registration wrapper; local --as provisioning passes its own
+// provenance.
+func (s *Store) createUser(ctx context.Context, name, passwordHash, createdVia string) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		"INSERT INTO users(name, password_hash, created_at) VALUES(?, ?, ?)",
-		name, passwordHash, time.Now().UTC().Unix())
+		"INSERT INTO users(name, password_hash, created_at, created_via) VALUES(?, ?, ?, ?)",
+		name, passwordHash, time.Now().UTC().Unix(), createdVia)
 	if err != nil {
 		var sqliteErr *sqliteDriver.Error
 		if errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
@@ -48,14 +67,45 @@ func (s *Store) CreateUser(ctx context.Context, name, passwordHash string) (int6
 	return res.LastInsertId()
 }
 
+// EnsureDisplayUser returns the user of that display name, creating one
+// when it does not exist yet. It is for local CLI attribution: the generated
+// password is discarded, so the provisioned user cannot log in through the
+// password form, but posts can reference the shared users table like any
+// registered account. Concurrent creation races collapse onto the existing
+// case-insensitive name.
+func (s *Store) EnsureDisplayUser(ctx context.Context, name string) (*User, error) {
+	if u, err := s.UserByName(ctx, name); err == nil {
+		return u, nil
+	} else if !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+
+	password, err := auth.NewToken()
+	if err != nil {
+		return nil, err
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+	id, err := s.createUser(ctx, name, hash, userCreatedViaLocalAs)
+	if errors.Is(err, ErrDuplicateName) {
+		return s.UserByName(ctx, name)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.UserByID(ctx, id)
+}
+
 // UserByName returns one user by login name, or ErrNotFound. Name lookup
 // is case-insensitive via the users.name COLLATE NOCASE unique index.
 func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
 	var u User
 	var created int64
 	err := s.db.QueryRowContext(ctx,
-		"SELECT id, name, created_at FROM users WHERE name = ?", name).
-		Scan(&u.ID, &u.Name, &created)
+		"SELECT id, name, created_at, created_via FROM users WHERE name = ?", name).
+		Scan(&u.ID, &u.Name, &created, &u.CreatedVia)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -71,8 +121,8 @@ func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	var u User
 	var created int64
 	err := s.db.QueryRowContext(ctx,
-		"SELECT id, name, created_at FROM users WHERE id = ?", id).
-		Scan(&u.ID, &u.Name, &created)
+		"SELECT id, name, created_at, created_via FROM users WHERE id = ?", id).
+		Scan(&u.ID, &u.Name, &created, &u.CreatedVia)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -90,8 +140,8 @@ func (s *Store) AuthenticateUser(ctx context.Context, name, password string) (*U
 	var hash string
 	var created int64
 	err := s.db.QueryRowContext(ctx,
-		"SELECT id, name, password_hash, created_at FROM users WHERE name = ?", name).
-		Scan(&u.ID, &u.Name, &hash, &created)
+		"SELECT id, name, password_hash, created_at, created_via FROM users WHERE name = ?", name).
+		Scan(&u.ID, &u.Name, &hash, &created, &u.CreatedVia)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInvalidCredentials
 	}
@@ -133,10 +183,10 @@ func (s *Store) SessionUser(ctx context.Context, token string, ttl time.Duration
 	var u User
 	var userCreated, expiresAt int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT u.id, u.name, u.created_at, s.expires_at
+		`SELECT u.id, u.name, u.created_at, u.created_via, s.expires_at
 		 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
 		tokenHash).
-		Scan(&u.ID, &u.Name, &userCreated, &expiresAt)
+		Scan(&u.ID, &u.Name, &userCreated, &u.CreatedVia, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -201,10 +251,10 @@ func (s *Store) APITokenUser(ctx context.Context, token string) (*User, error) {
 	var u User
 	var created int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT u.id, u.name, u.created_at
+		`SELECT u.id, u.name, u.created_at, u.created_via
 		 FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.id = ?`,
 		auth.HashToken(token)).
-		Scan(&u.ID, &u.Name, &created)
+		Scan(&u.ID, &u.Name, &created, &u.CreatedVia)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -236,7 +286,7 @@ type APIToken struct {
 // owning user — the management view behind `issues auth token list`.
 func (s *Store) ListAPITokens(ctx context.Context) ([]*APIToken, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT t.id, t.created_at, u.id, u.name, u.created_at
+		`SELECT t.id, t.created_at, u.id, u.name, u.created_at, u.created_via
 		 FROM api_tokens t JOIN users u ON u.id = t.user_id
 		 ORDER BY t.created_at DESC, t.id DESC`)
 	if err != nil {
@@ -250,7 +300,7 @@ func (s *Store) ListAPITokens(ctx context.Context) ([]*APIToken, error) {
 		var created int64
 		var u User
 		var ucreated int64
-		if err := rows.Scan(&t.ID, &created, &u.ID, &u.Name, &ucreated); err != nil {
+		if err := rows.Scan(&t.ID, &created, &u.ID, &u.Name, &ucreated, &u.CreatedVia); err != nil {
 			return nil, err
 		}
 		t.CreatedAt = time.Unix(created, 0).UTC()
